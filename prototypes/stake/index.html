@@ -101,12 +101,29 @@ body.pulse #app{animation:pulse .5s 3}
 #hint{margin-top:8px;padding:8px 12px;border-radius:12px;background:rgba(255,216,74,.12);border:1px solid rgba(255,216,74,.35);color:#ffe9a3;font-size:14px;min-height:40px}
 #hint b{color:#ffd84a}
 </style>
+<style>
+#coach{position:fixed;left:0;right:0;top:0;z-index:40;padding:8px 10px;pointer-events:none}
+#coach[hidden]{display:none}
+#coach .cb{pointer-events:auto;max-width:600px;margin:0 auto;background:#fffbe9;color:#1d1a14;border-radius:14px;padding:10px 14px;box-shadow:0 8px 30px rgba(0,0,0,.6);border:2px solid #ffd84a}
+#cStep{font-size:12px;color:#7a6f5a}
+#cText{margin:2px 0 8px;font-size:15px;line-height:1.5;color:#2c271d}
+#cText b{color:#000}
+.cbtns{display:flex;gap:8px;justify-content:flex-end}
+.cbtns button{min-height:44px;background:#efe6cf;border:1px solid #d8cba8;color:#1d1a14;border-radius:10px;padding:0 12px;font:inherit;cursor:pointer}
+.cbtns .cmain{background:#1d1a14;color:#fffbe9;border-color:#1d1a14;font-weight:700}
+.cbtns button[hidden]{display:none}
+body.tut #app{padding-top:calc(var(--ch,160px) + 14px)}
+.tut-hi{outline:3px solid #ffd84a!important;outline-offset:3px;border-radius:10px;animation:tutp 1.2s infinite}
+@keyframes tutp{50%{outline-color:rgba(255,216,74,.25)}}
+@media(prefers-reduced-motion:reduce){.tut-hi{animation:none}}
+</style>
+<style>header{flex-wrap:wrap}header .grow{flex:1 1 230px}</style>
 </head>
 <body>
 <main id="app">
   <header>
     <div class="grow"><h1>판돈은 화면</h1><p class="sub">프로토타입 · 상대: 수금원 · 13에 가깝게, 넘으면 터짐</p></div>
-    <button id="bGuide">가이드</button><button id="bHelp" aria-label="규칙 보기">규칙</button>
+    <button id="bTut">튜토리얼</button><button id="bGuide">가이드</button><button id="bHelp" aria-label="규칙 보기">규칙</button>
   </header>
 
   <section id="opp" class="zone">
@@ -137,6 +154,7 @@ body.pulse #app{animation:pulse .5s 3}
 <div id="modal" hidden><div class="sheet" role="dialog" aria-modal="true"><h2 id="mTitle"></h2><p id="mText"></p><div id="mBtns"></div></div></div>
 <div id="fly"></div>
 
+<div id="coach" hidden><div class="cb" role="status" aria-live="polite"><div id="cStep"></div><p id="cText"></p><div class="cbtns"><button id="cSkip">튜토리얼 그만</button><button id="cNext" class="cmain">다음</button></div></div></div>
 <script>
 {
 const COLORS=[{k:'붉은',c:'#d9472f'},{k:'푸른',c:'#2f6fd9'},{k:'초록',c:'#24985a'},{k:'노랑',c:'#c99512'}];
@@ -155,6 +173,54 @@ const OPP=[
   {id:'pulse',n:'맥박',d:'상대가 허세로 걸면 화면 테두리가 뛴다(70%)'}];
 const $=id=>document.getElementById(id);
 let S,H,deck,ac=null;
+const TUT={on:false,i:0,steps:[],h:0};const TKEY='tut-stake-v1';
+function coachShow(){
+  const s=TUT.steps[TUT.i];document.querySelectorAll('.tut-hi').forEach(e=>e.classList.remove('tut-hi'));
+  if(s.enter)s.enter();
+  if(s.done&&s.done()){TUT.i++;const i=TUT.i;setTimeout(()=>{if(TUT.on&&TUT.i===i){if(i>=TUT.steps.length)tutFinish();else coachShow()}},400)}
+  $('cStep').textContent=`튜토리얼 ${TUT.i+1} / ${TUT.steps.length}`;$('cText').innerHTML=s.say;
+  $('cNext').hidden=s.wait!=='next';$('cNext').textContent=TUT.i===TUT.steps.length-1?'실전 시작':'다음';
+  $('coach').hidden=false;document.body.classList.add('tut');
+  document.body.style.setProperty('--ch',$('coach').offsetHeight+'px');
+  render();
+  if(s.hl){const e=document.querySelector(s.hl);if(e){e.classList.add('tut-hi');setTimeout(()=>{const r=e.getBoundingClientRect(),top=$('coach').offsetHeight;if(r.top<top||r.bottom>innerHeight)scrollBy({top:r.top-top-(innerHeight-top-r.height)/2,behavior:'smooth'})},60)}}
+}
+function emit(ev,arg){if(!TUT.on)return;const s=TUT.steps[TUT.i];if(!s||s.wait!==ev||(s.when&&!s.when(arg)))return;TUT.i++;const i=TUT.i;setTimeout(()=>{if(TUT.on&&TUT.i===i){if(i>=TUT.steps.length)tutFinish();else coachShow()}},s.delay||250)}
+function coachNext(){TUT.i++;if(TUT.i>=TUT.steps.length)return tutFinish();coachShow()}
+function allowed(k){if(!TUT.on)return true;const s=TUT.steps[TUT.i];return!!(s&&s.allow&&s.allow.includes(k))}
+function tutFinish(){TUT.on=false;$('coach').hidden=true;document.body.classList.remove('tut');document.querySelectorAll('.tut-hi').forEach(e=>e.classList.remove('tut-hi'));try{localStorage.setItem(TKEY,'1')}catch(e){}tutAfter()}
+$('cNext').onclick=coachNext;$('cSkip').onclick=tutFinish;$('bTut').onclick=()=>tutBegin();
+
+const C=(n,ci)=>({n,c:COLORS[ci].c,k:COLORS[ci].k,up:false});
+TUT.hands=[
+ {me:[C(5,0),C(4,1)],opp:[C(9,2),C(2,3)],deck:[C(3,0)],turn:'me',ai:['stop']},
+ {me:[C(6,1),C(7,1)],opp:[C(8,0),C(4,2)],deck:[],turn:'me',ai:['stop']},
+ {me:[C(9,3),C(2,0)],opp:[C(3,1),C(8,1)],deck:[C(2,2)],turn:'opp',ai:['bet','draw','stop'],tell:true}];
+TUT.steps=[
+ {wait:'next',say:'<b>연습 판</b>입니다. 수금원과 세 판을 해 보며 규칙을 익혀요. 카드는 미리 정해져 있어요.'},
+ {wait:'next',hl:'#myCards',say:'내 카드는 <b>5와 4, 합 9</b>. 목표는 합을 <b>13에 가깝게</b>. 13을 넘으면 터져서 무조건 집니다.'},
+ {wait:'next',hl:'#oppCards',say:'수금원은 <b>9</b>가 보여요. 뒷면 한 장은 알 수 없습니다. 처음 받은 카드 1장은 서로 공개돼요.'},
+ {wait:'draw',allow:['draw'],hl:'#bDraw',say:'합 9면 한 장 더 받아도 안전해요. <b>[뽑기]</b>를 눌러 보세요.'},
+ {wait:'next',hl:'#myCards',say:'3을 받아 <b>합 12</b>. 그런데 보세요 — 내 가장 오래된 비공개 카드(4)가 <b>공개</b>로 뒤집혔어요. <b>뽑을수록 상대가 내 패를 알게 됩니다.</b>'},
+ {wait:'stop',allow:['stop'],hl:'#bStop',say:'12면 충분히 13에 가까워요. <b>[멈춤]</b>을 눌러 보세요. 둘 다 멈추면 카드를 공개합니다.'},
+ {wait:'handEnd',say:'수금원이 생각 중…'},
+ {wait:'deal',allow:['next'],hl:'#msg',say:'<b>12 대 11, 당신 승!</b> 13에 더 가까운 쪽이 이겨요. 이번엔 아무것도 걸지 않았으니 잃은 것도 없어요. 다음은 이 게임의 핵심, <b>걸기</b>. <b>[다음 판]</b>을 누르세요.'},
+ {wait:'next',hl:'#myCards',say:'6과 7 — <b>딱 13, "열셋"</b>! 이길 자신이 있을 때 판돈을 겁니다.'},
+ {wait:'bet',allow:['bet'],hl:'#bBet',say:'<b>[걸기]</b>를 누르고 <b>[기록장]</b>을 걸어 보세요. 걸 수 있는 건 돈이 아니라 <b>내 화면의 UI 조각</b>이에요.'},
+ {wait:'called',say:'수금원이 받을지 고민 중…'},
+ {wait:'stop',allow:['stop'],hl:'#pot',say:'수금원이 <b>[그림자]</b>로 받았어요. 테이블 위 조각은 <b>이긴 쪽이 전부</b> 가져갑니다. 이제 <b>[멈춤]</b>.'},
+ {wait:'handEnd',say:'공개!'},
+ {wait:'deal',allow:['next'],hl:'#oppToks',say:'<b>이겼다!</b> 수금원의 [그림자]를 빼앗았어요(줄 그어진 조각). 빼앗은 조각은 <b>"창"</b>이 되어, 판이 진행되는 동안 <b>상대의 다음 행동</b>을 보여 줍니다. 마지막으로 <b>지는 판</b>도 겪어 봐요. <b>[다음 판]</b>.'},
+ {wait:'aibet',say:'이번엔 수금원이 먼저예요. 귀를 기울여 보세요… <b>"톡, 톡."</b> 이 소리는 수금원이 <b>패가 좋을 때</b> 내는 버릇입니다.'},
+ {wait:'call',say:'수금원이 <b>[눈꺼풀]</b>을 걸었어요. 받으려면 내 조각을 걸어야 해요. 연습이니 <b>[합계]로 받기</b>를 눌러 보세요.'},
+ {wait:'stop',allow:['stop'],hl:'#myCards',say:'내 합은 11. 버릇을 들었으니 불안하지만, 연습이니 <b>[멈춤]</b>.'},
+ {wait:'handEnd',say:'수금원이 한 장 더 뽑는다…'},
+ {wait:'next',hl:'#sumBox',say:'<b>11 대 13, 졌어요.</b> 내가 건 <b>[합계]가 뜯겨 나갔습니다.</b> 이제부터 합을 직접 더해야 해요 — 이게 이 게임의 판돈입니다.'},
+ {wait:'next',say:'<b>정리</b>: ① 13에 가깝게, 넘으면 터짐 ② 뽑으면 내 카드가 하나씩 공개 ③ 걸기로 UI 조각을 걸고, 이기면 상대 조각(창)을 빼앗음 ④ 상대 버릇을 읽어라. 수금원의 조각 4개를 모두 빼앗으면 승리! <b>[실전 시작]</b>을 누르세요.'}];
+function resetDraw(){$('bDraw').textContent='뽑기';$('bDraw').classList.remove('main');$('bDraw').onclick=drawHandler}
+function tutBegin(){closeModal();TUT.on=true;TUT.i=0;TUT.h=0;if(typeof drawHandler!=='undefined')resetDraw();newGame();coachShow()}
+function tutAfter(){closeModal();resetDraw();newGame()}
+
 
 function tone(f,d=.12,type='triangle',v=.08){
   if(!S||S.my.sound!=='have')return;
@@ -181,12 +247,14 @@ function newHand(){
   deck=shuffle();S.handNo++;
   H={me:[],opp:[],turn:S.starter,stop:{me:false,opp:false},pot:[],bet:false,over:false,bluff:false,naked:naked()};
   for(let i=0;i<2;i++){H.me.push(deck.pop());H.opp.push(deck.pop())}
+  if(TUT.on&&TUT.hands[TUT.h]){const r=TUT.hands[TUT.h++];H.me=r.me.map(c=>({...c}));H.opp=r.opp.map(c=>({...c}));deck=deck.concat([...r.deck].reverse().map(c=>({...c})));H.turn=r.turn;TUT.ai=r.ai.slice();TUT.tell=!!r.tell}
   H.me[0].up=true;H.opp[0].up=true;
   S.starter=S.starter==='me'?'opp':'me';
   setMsg(H.turn==='me'?'당신 차례.':'수금원 차례.');
   log(`— ${S.handNo}번째 판 —`);
   render();
   if(H.turn==='opp')setTimeout(aiTurn,900);
+  emit('deal');
 }
 function setMsg(t){$('msg').textContent=t}
 
@@ -222,11 +290,12 @@ function aiPlan(){
 function aiTell(){
   if(S.my.sound!=='have')return;
   const s=sum(H.opp),good=s>=11&&s<=13;
-  if(Math.random()<(good?.8:.15)){$('tell').classList.add('on');tone(90,.05,'square',.06);setTimeout(()=>tone(90,.05,'square',.06),180);setTimeout(()=>$('tell').classList.remove('on'),1600)}
+  if(TUT.on?TUT.tell:Math.random()<(good?.8:.15)){$('tell').classList.add('on');tone(90,.05,'square',.06);setTimeout(()=>tone(90,.05,'square',.06),180);setTimeout(()=>$('tell').classList.remove('on'),1600)}
 }
 function aiTurn(){
   if(H.over||H.turn!=='opp')return;
   aiTell();
+  if(TUT.on){const a=TUT.ai.shift()||'stop';if(a==='bet')return aiBet(false,'lid');if(a==='draw'){drawCard('opp');setMsg('수금원이 한 장 더 뽑았다.')}else{H.stop.opp=true;log('수금원이 멈췄다');setMsg('수금원이 멈췄다.')}return nextTurn('opp')}
   const s=sum(H.opp);
   if(!H.bet&&oppHave().length){
     let p=0;if(s>=12&&s<=13)p=.75;else if(s>13)p=.35;else if(s<=10)p=.12;
@@ -236,38 +305,41 @@ function aiTurn(){
   else{H.stop.opp=true;log('수금원이 멈췄다');setMsg('수금원이 멈췄다.')}
   nextTurn('opp');
 }
-function aiBet(bluff){
-  const list=oppHave();const p=list[Math.floor(Math.random()*list.length)];
+function aiBet(bluff,force){
+  const list=oppHave();const p=force?OPP.find(x=>x.id===force):list[Math.floor(Math.random()*list.length)];
   S.opp[p.id]='bet';H.pot.push({o:'opp',id:p.id});H.bet=true;H.bluff=bluff;
   log(`수금원이 [${p.n}]을 걸었다`);
   if(bluff&&win('pulse')&&Math.random()<.7){document.body.classList.remove('pulse');void document.body.offsetWidth;document.body.classList.add('pulse')}
   render();
-  const choices=myHave().map(m=>({t:`받기: [${m.n}]을 건다`,s:m.d,f:()=>{S.my[m.id]='bet';H.pot.push({o:'me',id:m.id});log(`내가 [${m.n}]으로 받았다`);closeModal();nextTurn('opp')}}));
+  emit('aibet');
+  const choices=myHave().filter(m=>!TUT.on||m.id==='sum').map(m=>({t:`받기: [${m.n}]을 건다`,s:m.d,f:()=>{S.my[m.id]='bet';H.pot.push({o:'me',id:m.id});log(`내가 [${m.n}]으로 받았다`);closeModal();emit('call');nextTurn('opp')}}));
   if(naked())choices.push({t:'받기: 걸 것이 없다 — 이 판에 전부를 건다',s:'지면 게임이 끝난다',f:()=>{H.allIn=true;log('나는 전부를 걸었다');closeModal();nextTurn('opp')}});
-  choices.push({t:'접기',s:`이 판을 진다. 조각은 지키지만 기권 표식이 쌓인다 (${S.marks.me}/3)`,f:()=>{closeModal();fold('me')}});
+  if(!TUT.on)choices.push({t:'접기',s:`이 판을 진다. 조각은 지키지만 기권 표식이 쌓인다 (${S.marks.me}/3)`,f:()=>{closeModal();fold('me')}});
   openModal('수금원이 걸었다',`테이블에 [${p.n}]. 받으려면 내 조각 하나를 건다.`,choices);
 }
 function aiCall(){
+  if(TUT.on)return true;
   const s=sum(H.opp);if(s>13)return false;
   const est=myVisible()+H.me.filter(c=>!c.up).length*4.5;
   return (s>=11&&s>=Math.min(13,est)-1)||Math.random()<.25;
 }
 
 /* ---------- player ---------- */
-$('bDraw').onclick=()=>{if(H.turn!=='me'||H.over)return;drawCard('me');setMsg('한 장 더. 가장 오래된 비공개 카드가 뒤집혔다.');nextTurn('me')};
-$('bStop').onclick=()=>{if(H.turn!=='me'||H.over)return;H.stop.me=true;log('내가 멈췄다');nextTurn('me')};
+$('bDraw').onclick=()=>{if(H.turn!=='me'||H.over||!allowed('draw'))return;drawCard('me');setMsg('한 장 더. 가장 오래된 비공개 카드가 뒤집혔다.');nextTurn('me');emit('draw')};
+$('bStop').onclick=()=>{if(H.turn!=='me'||H.over||!allowed('stop'))return;H.stop.me=true;log('내가 멈췄다');emit('stop');nextTurn('me')};
 $('bBet').onclick=()=>{
   if(H.turn!=='me'||H.over||H.bet)return;
-  const list=myHave();if(!list.length)return;
+  if(!allowed('bet'))return;
+  const list=myHave().filter(m=>!TUT.on||m.id==='log');if(!list.length)return;
   openModal('무엇을 걸까',`걸 조각을 고른다. 수금원이 받으면, 이 판의 승자가 테이블 위 조각을 모두 가져간다.`,
-    list.map(m=>({t:`[${m.n}]`,s:m.d,f:()=>{closeModal();S.my[m.id]='bet';H.pot.push({o:'me',id:m.id});H.bet=true;log(`내가 [${m.n}]을 걸었다`);render();
+    list.map(m=>({t:`[${m.n}]`,s:m.d,f:()=>{closeModal();S.my[m.id]='bet';H.pot.push({o:'me',id:m.id});H.bet=true;log(`내가 [${m.n}]을 걸었다`);render();emit('bet');
       setMsg('수금원이 고민한다…');
       setTimeout(()=>{
         if(!oppHave().length||aiCall()){
-          const l=oppHave();if(l.length){const p=l[Math.floor(Math.random()*l.length)];S.opp[p.id]='bet';H.pot.push({o:'opp',id:p.id});log(`수금원이 [${p.n}]으로 받았다`)}
-          setMsg('수금원이 받았다.');render();setTimeout(()=>{H.stop.me=H.stop.me;nextTurn('me')},700);
+          const l=oppHave();if(l.length){const p=TUT.on?(l.find(x=>x.id==='shadow')||l[0]):l[Math.floor(Math.random()*l.length)];S.opp[p.id]='bet';H.pot.push({o:'opp',id:p.id});log(`수금원이 [${p.n}]으로 받았다`)}
+          setMsg('수금원이 받았다.');render();emit('called');setTimeout(()=>{H.stop.me=H.stop.me;nextTurn('me')},700);
         }else fold('opp');
-      },1100)}})).concat([{t:'그만두기',s:'걸지 않는다',f:closeModal}]));
+      },1100)}})).concat(TUT.on?[]:[{t:'그만두기',s:'걸지 않는다',f:closeModal}]));
 };
 
 function fold(who){
@@ -326,7 +398,8 @@ function endCheck(w){
 }
 function nextBtn(){
   $('bDraw').textContent='다음 판';$('bDraw').disabled=false;$('bDraw').classList.add('main');
-  $('bDraw').onclick=()=>{$('bDraw').textContent='뽑기';$('bDraw').classList.remove('main');$('bDraw').onclick=drawHandler;newHand()};
+  emit('handEnd');
+  $('bDraw').onclick=()=>{if(!allowed('next'))return;$('bDraw').textContent='뽑기';$('bDraw').classList.remove('main');$('bDraw').onclick=drawHandler;newHand()};
 }
 const drawHandler=$('bDraw').onclick;
 
@@ -380,7 +453,9 @@ function render(){
   else if(hs<=8)ht=`합 ${hs}: 한 장 더 <b>뽑아도 안전</b>한 편.`;
   else ht=`합 ${hs}: 애매하다. 상대 공개 카드와 남은 카드 수를 보고 결정.`;
   if(naked())ht+=' <b>조각이 없다 — 지면 끝.</b>';
+  if(TUT.on)ht='연습 중 — 위 노란 안내를 따라 주세요.';
   $('hint').innerHTML=ht;
+  if(TUT.on){if($('bDraw').textContent==='뽑기'){if(!allowed('draw'))$('bDraw').disabled=true}else $('bDraw').disabled=!allowed('next');if(!allowed('stop'))$('bStop').disabled=true;if(!allowed('bet'))$('bBet').disabled=true}
 }
 
 /* ---------- modal ---------- */
@@ -395,7 +470,9 @@ $('bHelp').onclick=()=>openModal('규칙 — 열셋',
  '카드는 1~9, 네 가지 색. 처음 2장 중 1장은 공개. 뽑을 때마다 가장 오래된 비공개 카드가 공개된다(최대 5장). 13에 가까운 쪽이 이기고, 넘으면 터진다. 같은 색 3장으로 13이면 순색 열셋. 판마다 한 번 "걸기": 내 UI 조각을 걸고, 승자가 테이블 위 조각을 모두 가져간다. 빼앗은 상대 조각은 "창"(특수 정보)이 된다. 수금원의 조각 4개를 모두 빼앗으면 승리. 내 조각이 하나도 없으면, 그다음 판에서 지는 순간 끝. 수금원은 패가 좋으면 테이블을 두드리는 버릇이 있다(소리 조각이 있을 때만 들린다).',
  [{t:'알겠다',f:closeModal}]);
 
-newGame();
+let _first=true;
+let tseen=false;try{tseen=localStorage.getItem(TKEY)==='1'}catch(e){}
+if(!tseen)tutBegin();else newGame();
 }
 </script>
 <div id="gdShade" hidden></div>
@@ -421,7 +498,7 @@ q('gdSkip').onclick=close;
 addEventListener('keydown',e=>{if(q('gd').hidden)return;if(e.key==='ArrowRight')q('gdNext').click();if(e.key==='ArrowLeft')q('gdPrev').click();if(e.key==='Escape')close()});
 q('bGuide').onclick=()=>{i=0;show()};
 let seen=false;try{seen=localStorage.getItem(KEY)==='1'}catch(e){}
-if(!seen)setTimeout(()=>{i=0;show()},400);
+
 }
 </script>
 </body>

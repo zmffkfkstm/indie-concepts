@@ -92,10 +92,27 @@ button.main{background:var(--fire);border-color:var(--fire);color:#241307;font-w
 #hint{margin-top:8px;padding:8px 12px;border-radius:12px;background:rgba(255,216,74,.12);border:1px solid rgba(255,216,74,.35);color:#ffe9a3;font-size:14px;min-height:40px}
 #hint b{color:#ffd84a}
 </style>
+<style>
+#coach{position:fixed;left:0;right:0;top:0;z-index:40;padding:8px 10px;pointer-events:none}
+#coach[hidden]{display:none}
+#coach .cb{pointer-events:auto;max-width:600px;margin:0 auto;background:#fffbe9;color:#1d1a14;border-radius:14px;padding:10px 14px;box-shadow:0 8px 30px rgba(0,0,0,.6);border:2px solid #ffd84a}
+#cStep{font-size:12px;color:#7a6f5a}
+#cText{margin:2px 0 8px;font-size:15px;line-height:1.5;color:#2c271d}
+#cText b{color:#000}
+.cbtns{display:flex;gap:8px;justify-content:flex-end}
+.cbtns button{min-height:44px;background:#efe6cf;border:1px solid #d8cba8;color:#1d1a14;border-radius:10px;padding:0 12px;font:inherit;cursor:pointer}
+.cbtns .cmain{background:#1d1a14;color:#fffbe9;border-color:#1d1a14;font-weight:700}
+.cbtns button[hidden]{display:none}
+body.tut #app{padding-top:calc(var(--ch,160px) + 14px)}
+.tut-hi{outline:3px solid #ffd84a!important;outline-offset:3px;border-radius:10px;animation:tutp 1.2s infinite}
+@keyframes tutp{50%{outline-color:rgba(255,216,74,.25)}}
+@media(prefers-reduced-motion:reduce){.tut-hi{animation:none}}
+</style>
+<style>header{flex-wrap:wrap}header .grow{flex:1 1 230px}</style>
 </head>
 <body>
 <main id="app">
-  <header><div class="grow"><h1>주사위 대장간</h1><p class="sub">프로토타입 · 마을 외곽 4전 + 보스 · 쇠검 하나</p></div><button id="bGuide">가이드</button><button id="bHelp">규칙</button></header>
+  <header><div class="grow"><h1>주사위 대장간</h1><p class="sub">프로토타입 · 마을 외곽 4전 + 보스 · 쇠검 하나</p></div><button id="bTut">튜토리얼</button><button id="bGuide">가이드</button><button id="bHelp">규칙</button></header>
   <div class="stat"><span id="hpS">체력 40/40</span><span id="goldS">금화 0</span><span id="stageS">1/5</span></div>
   <section id="mon" class="card"><div id="monPic">?</div><div><div id="monName"></div><div class="hp"><i id="monHp"></i></div><div id="monHpT" style="font-size:13px"></div><div id="intent"></div></div></section>
   <section id="forge">
@@ -111,6 +128,7 @@ button.main{background:var(--fire);border-color:var(--fire);color:#241307;font-w
   <section id="bag" class="card"><h2>주머니 — 주사위의 모든 면</h2><div id="bagList"></div></section>
 </main>
 <div id="modal" hidden><div class="sheet" role="dialog" aria-modal="true"><h2 id="mT"></h2><p id="mX"></p><div id="mBody"></div></div></div>
+<div id="coach" hidden><div class="cb" role="status" aria-live="polite"><div id="cStep"></div><p id="cText"></p><div class="cbtns"><button id="cSkip">튜토리얼 그만</button><button id="cNext" class="cmain">다음</button></div></div></div>
 <script>
 {
 const $=id=>document.getElementById(id);
@@ -130,18 +148,56 @@ const MON=[
  {n:'광산 골렘',hp:75,pat:[['atk',6],['guard',14],['atk',15]]},
  {n:'용광로 정령 (보스)',hp:150,pat:[['atk',10],['rust',0],['atk',16],['heal',18]]}];
 let P,M,slots,sel,busy=false;
+const TUT={on:false,i:0,steps:[],h:0};const TKEY='tut-forge-v1';
+function coachShow(){
+  const s=TUT.steps[TUT.i];document.querySelectorAll('.tut-hi').forEach(e=>e.classList.remove('tut-hi'));
+  if(s.enter)s.enter();
+  if(s.done&&s.done()){TUT.i++;const i=TUT.i;setTimeout(()=>{if(TUT.on&&TUT.i===i){if(i>=TUT.steps.length)tutFinish();else coachShow()}},400)}
+  $('cStep').textContent=`튜토리얼 ${TUT.i+1} / ${TUT.steps.length}`;$('cText').innerHTML=s.say;
+  $('cNext').hidden=s.wait!=='next';$('cNext').textContent=TUT.i===TUT.steps.length-1?'실전 시작':'다음';
+  $('coach').hidden=false;document.body.classList.add('tut');
+  document.body.style.setProperty('--ch',$('coach').offsetHeight+'px');
+  render();
+  if(s.hl){const e=document.querySelector(s.hl);if(e){e.classList.add('tut-hi');setTimeout(()=>{const r=e.getBoundingClientRect(),top=$('coach').offsetHeight;if(r.top<top||r.bottom>innerHeight)scrollBy({top:r.top-top-(innerHeight-top-r.height)/2,behavior:'smooth'})},60)}}
+}
+function emit(ev,arg){if(!TUT.on)return;const s=TUT.steps[TUT.i];if(!s||s.wait!==ev||(s.when&&!s.when(arg)))return;TUT.i++;const i=TUT.i;setTimeout(()=>{if(TUT.on&&TUT.i===i){if(i>=TUT.steps.length)tutFinish();else coachShow()}},s.delay||250)}
+function coachNext(){TUT.i++;if(TUT.i>=TUT.steps.length)return tutFinish();coachShow()}
+function allowed(k){if(!TUT.on)return true;const s=TUT.steps[TUT.i];return!!(s&&s.allow&&s.allow.includes(k))}
+function tutFinish(){TUT.on=false;$('coach').hidden=true;document.body.classList.remove('tut');document.querySelectorAll('.tut-hi').forEach(e=>e.classList.remove('tut-hi'));try{localStorage.setItem(TKEY,'1')}catch(e){}tutAfter()}
+$('cNext').onclick=coachNext;$('cSkip').onclick=tutFinish;$('bTut').onclick=()=>tutBegin();
+
+const TMON={n:'연습용 허수아비',hp:30,pat:[['atk',4],['atk',3]]};
+TUT.steps=[
+ {wait:'next',hl:'#mon',say:'<b>연습</b>: 허수아비(체력 30)를 쓰러뜨리며 규칙을 익혀요. 위에 괴물의 <b>다음 행동</b>이 보여요 — 지금은 <b>공격 4</b>.'},
+ {wait:'sel',when:i=>i===0,allow:['die0'],hl:'#tray',say:'이번 턴에 굴린 주사위: <b>2 · 3 · 5 · 1</b>. 먼저 <b>[2]</b>를 눌러 고르세요.'},
+ {wait:'place',when:j=>j===0,allow:['slot0'],hl:'#anvil',say:'이제 <b>모루의 첫 번째 칸</b>을 누르세요. 고른 주사위가 올라갑니다.'},
+ {wait:'place',when:j=>j===1,allow:['die1','slot1'],hl:'#anvil',say:'같은 방법으로 <b>[3]을 골라 두 번째 칸</b>에 올리세요.'},
+ {wait:'place',when:j=>j===2,allow:['die2','slot2'],hl:'#anvil',say:'<b>[5]를 세 번째 칸</b>에 올리세요.'},
+ {wait:'next',hl:'#preview',say:'<b>2 → 3 → 5</b>, 왼쪽에서 오른쪽으로 계속 커지죠? 쇠검 규칙: 3개 이상이 계속 커지면 <b>×2</b>. (2+3+5)×2 = <b>20</b>!'},
+ {wait:'next',hl:'#preview',say:'남은 <b>[1]</b>은 모루에 안 올렸으니 <b>방패 1</b>이 돼요. 허수아비의 공격 4 중 1을 막습니다. 공격이 셀 때는 큰 주사위를 방패로 남기는 것도 방법이에요.'},
+ {wait:'quenched',allow:['quench'],hl:'#bQuench',say:'<b>[담금질!]</b>을 눌러 공격하세요.'},
+ {wait:'next',hl:'#tray',say:'20 피해! 허수아비는 공격 4 − 방패 1 = <b>3 피해</b>를 줬어요. 새 턴: <b>6 · 1 · 1 · 4</b>.'},
+ {wait:'bellow',allow:['die1','die2','bellow'],hl:'.btns',say:'1 두 개는 약해요. <b>두 [1]을 모두 고른 뒤 [풀무]</b>를 눌러 다시 굴려 보세요. 풀무는 턴당 2번.'},
+ {wait:'win',allow:['die','slot','bellow','quench'],hl:'#anvil',say:'좋아요! 이제 <b>자유롭게</b> 올리고 담금질해서 허수아비(체력 10)를 쓰러뜨리세요. 아래 예상 피해를 보며 놓아 보세요.'},
+ {wait:'stamp',say:'이겼어요! 이기면 <b>각인</b>을 얻어 주사위 면에 직접 찍어요. 연습으로 <b>[불꽃]</b>을 받았습니다. 아래 창에서 <b>찍을 면</b>을 하나 골라 보세요.'},
+ {wait:'next',hl:'#bag',say:'불꽃 면이 나오면 <b>양옆 칸 +3</b>. 이렇게 면을 개조해 주사위를 키우는 게 이 게임의 핵심이에요. 그 밖에 <b>×2 · 얼음 · 복제 · 금 · 피</b>가 있고, 상점에서 주사위를 사거나 면을 늘릴 수 있어요.'},
+ {wait:'next',say:'<b>정리</b>: ① 주사위 고르기 → 모루 칸에 올리기 ② 왼→오로 커지면 ×2 ③ 안 올린 주사위 = 방패 ④ 풀무로 다시 굴리기 ⑤ 이기면 각인으로 개조. 괴물 4마리와 보스를 쓰러뜨리세요! <b>[실전 시작]</b>'}];
+function tutBegin(){close();TUT.on=true;TUT.i=0;TUT.rolls=[[2,3,5,1],[6,1,1,4]];TUT.rer=[5,3];newRun();coachShow()}
+function tutAfter(){close();TUT.rolls=[];newRun()}
+
 const rnd=n=>Math.floor(Math.random()*n);
 const newDie=()=>({faces:[1,2,3,4,5,6].map(v=>({v,m:null,rust:false})),cur:null,frozen:-1});
 
 function newRun(){P={hp:40,max:40,gold:0,dice:[newDie(),newDie(),newDie(),newDie()],stage:0,bellows:2};startFight()}
 function startFight(){
-  const b=MON[P.stage];M={...b,hp:b.hp,max:b.hp,i:0,block:0};
+  const b=TUT.on?TMON:MON[P.stage];M={...b,hp:b.hp,max:b.hp,i:0,block:0};
   slots=[null,null,null,null];P.dice.forEach(d=>d.frozen=-1);
   log(`${M.n}이(가) 나타났다.`);startTurn();
 }
 function startTurn(){
   sel=new Set();P.bellows=2;
   P.dice.forEach((d,i)=>{if(d.frozen>=0){slots[d.frozen]=i}else{d.cur=d.faces[rnd(d.faces.length)]}});
+  if(TUT.on&&TUT.rolls&&TUT.rolls.length){const r=TUT.rolls.shift();P.dice.forEach((d,i)=>{if(d.frozen<0&&r[i]!=null)d.cur=d.faces.find(f=>f.v===r[i])||d.cur})}
   render(true);
 }
 const placed=i=>slots.includes(i);
@@ -166,19 +222,20 @@ function calc(){
 }
 
 /* ---------- 입력 ---------- */
-function tapDie(i){if(busy)return;sel.has(i)?sel.delete(i):sel.add(i);render()}
+function tapDie(i){if(busy)return;if(!allowed('die'+i)&&!allowed('die'))return;sel.has(i)?sel.delete(i):sel.add(i);render();emit('sel',i)}
 function tapSlot(j){
   if(busy)return;
+  if(!allowed('slot'+j)&&!allowed('slot'))return;
   if(slots[j]!=null){const i=slots[j];if(P.dice[i].frozen>=0){log('얼음 주사위는 이번 턴 그 자리에 고정.');return}slots[j]=null;render();return}
   const first=[...sel].find(i=>!placed(i));if(first==null){log('먼저 아래 주사위를 눌러 고르세요.');return}
-  slots[j]=first;sel.delete(first);render();
+  slots[j]=first;sel.delete(first);render();emit('place',j);
 }
 $('bBellow').onclick=()=>{
-  if(busy||P.bellows<=0)return;const l=[...sel].filter(i=>!placed(i));if(!l.length){log('다시 굴릴 주사위를 먼저 고르세요.');return}
-  l.forEach(i=>{const d=P.dice[i];d.cur=d.faces[rnd(d.faces.length)]});P.bellows--;sel.clear();log(`풀무질! ${l.length}개를 다시 굴렸다.`);render(true,l);
+  if(busy||P.bellows<=0||!allowed('bellow'))return;const l=[...sel].filter(i=>!placed(i));if(!l.length){log('다시 굴릴 주사위를 먼저 고르세요.');return}
+  l.forEach(i=>{const d=P.dice[i];d.cur=d.faces[rnd(d.faces.length)];if(TUT.on&&TUT.rer&&TUT.rer.length){const v=TUT.rer.shift();d.cur=d.faces.find(f=>f.v===v)||d.cur}});P.bellows--;sel.clear();log(`풀무질! ${l.length}개를 다시 굴렸다.`);render(true,l);emit('bellow');
 };
 $('bQuench').onclick=async()=>{
-  if(busy)return;if(!slots.some(s=>s!=null)){log('모루에 주사위를 하나 이상 올리세요.');return}
+  if(busy||!allowed('quench'))return;if(!slots.some(s=>s!=null)){log('모루에 주사위를 하나 이상 올리세요.');return}
   busy=true;const r=calc();const slotEls=[...document.querySelectorAll('.slot')];
   let run=0;
   for(let j=0;j<4;j++){if(!r.F[j])continue;run+=r.v[j];slotEls[j].classList.add('hot');const p=document.createElement('span');p.className='pop';p.textContent=r.v[j];slotEls[j].appendChild(p);$('big').textContent=run;clang(300+j*90);await wait(330);slotEls[j].classList.remove('hot')}
@@ -198,13 +255,14 @@ $('bQuench').onclick=async()=>{
   if(k==='heal'){M.hp=Math.min(M.max,M.hp+n);log(`${M.n}이(가) 불길을 삼켜 ${n} 회복.`)}
   busy=false;$('big').textContent='';
   if(P.hp<=0)return defeat();
-  startTurn();
+  startTurn();emit('quenched');
 };
 const wait=ms=>new Promise(r=>setTimeout(r,ms));
 let ac;function clang(f){try{ac=ac||new (window.AudioContext||window.webkitAudioContext)();const o=ac.createOscillator(),g=ac.createGain();o.type='square';o.frequency.value=f;g.gain.value=.05;g.gain.exponentialRampToValueAtTime(.0001,ac.currentTime+.18);o.connect(g).connect(ac.destination);o.start();o.stop(ac.currentTime+.2)}catch(e){}}
 
 /* ---------- 보상·상점 ---------- */
 function victory(){
+  if(TUT.on){log('허수아비를 쓰러뜨렸다!');render();emit('win');return setTimeout(()=>chooseFace(STAMPS.find(s=>s.id==='fire'),()=>emit('stamp')),400)}
   P.gold+=10;log(`${M.n}을(를) 쓰러뜨렸다! 금화 +10`);render();
   if(P.stage===MON.length-1)return modal('마을을 지켰다',`보스까지 쓰러뜨렸다. 남은 체력 ${P.hp}. 본편은 지역 3개, 무기 8종, 각인 40종으로 이어진다.`,opts([{t:'처음부터 다시',f:()=>{close();newRun()}}]));
   const pick=[...STAMPS].sort(()=>Math.random()-.5).slice(0,3);
@@ -257,7 +315,9 @@ function render(rolled=false,which=null){
   if(nS>0)ht='② <b>모루 칸</b>을 눌러 올리세요. 또는 <b>풀무</b>로 고른 주사위를 다시 굴리기.';
   else if(nP===0)ht='① 아래 <b>주사위를 눌러</b> 고르세요.';
   else ht=`③ 더 올리거나 <b>담금질!</b> — 예상 피해 <b>${r.total}</b>`+(k2==='atk'?` · 공격 ${n2}이 온다, 방패 ${r.shield}`:'');
+  if(TUT.on)ht='연습 중 — 위 노란 안내를 따라 주세요.';
   $('hint').innerHTML=ht;
+  if(TUT.on){if(!allowed('bellow'))$('bBellow').disabled=true;$('bQuench').disabled=!allowed('quench')}else $('bQuench').disabled=false;
 }
 function log(t){$('log').textContent=t}
 let curOpts=[];
@@ -268,7 +328,9 @@ function modal(t,x,body){
 }
 function close(){$('modal').hidden=true}
 $('bHelp').onclick=()=>modal('규칙','1) 주사위를 굴린다. 2) 아래 주사위를 눌러 고르고, 모루 칸을 눌러 올린다(다시 누르면 내린다). 3) 풀무(턴당 2번)로 고른 주사위를 다시 굴릴 수 있다. 4) 담금질하면 모루 위 주사위가 왼쪽부터 계산되어 피해가 된다. 모루에 안 올린 주사위의 눈 합은 방패가 되어 괴물의 공격을 막는다. 5) 전투에서 이기면 각인을 얻어 주사위 면에 찍는다. 불꽃은 이웃을, 복제는 큰 이웃을 따라 하고, 얼음은 자리를 지킨다.',opts([{t:'알겠다',f:close}]));
-newRun();
+
+let tseen=false;try{tseen=localStorage.getItem(TKEY)==='1'}catch(e){}
+if(!tseen)tutBegin();else newRun();
 }
 </script>
 <div id="gdShade" hidden></div>
@@ -294,7 +356,7 @@ q('gdSkip').onclick=close;
 addEventListener('keydown',e=>{if(q('gd').hidden)return;if(e.key==='ArrowRight')q('gdNext').click();if(e.key==='ArrowLeft')q('gdPrev').click();if(e.key==='Escape')close()});
 q('bGuide').onclick=()=>{i=0;show()};
 let seen=false;try{seen=localStorage.getItem(KEY)==='1'}catch(e){}
-if(!seen)setTimeout(()=>{i=0;show()},400);
+
 }
 </script>
 </body>

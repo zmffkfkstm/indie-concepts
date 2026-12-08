@@ -67,10 +67,27 @@ button.main{background:var(--warm);border-color:var(--warm);color:#231806;font-w
 #hint{margin-top:8px;padding:8px 12px;border-radius:12px;background:rgba(255,216,74,.12);border:1px solid rgba(255,216,74,.35);color:#ffe9a3;font-size:14px;min-height:40px}
 #hint b{color:#ffd84a}
 </style>
+<style>
+#coach{position:fixed;left:0;right:0;top:0;z-index:40;padding:8px 10px;pointer-events:none}
+#coach[hidden]{display:none}
+#coach .cb{pointer-events:auto;max-width:600px;margin:0 auto;background:#fffbe9;color:#1d1a14;border-radius:14px;padding:10px 14px;box-shadow:0 8px 30px rgba(0,0,0,.6);border:2px solid #ffd84a}
+#cStep{font-size:12px;color:#7a6f5a}
+#cText{margin:2px 0 8px;font-size:15px;line-height:1.5;color:#2c271d}
+#cText b{color:#000}
+.cbtns{display:flex;gap:8px;justify-content:flex-end}
+.cbtns button{min-height:44px;background:#efe6cf;border:1px solid #d8cba8;color:#1d1a14;border-radius:10px;padding:0 12px;font:inherit;cursor:pointer}
+.cbtns .cmain{background:#1d1a14;color:#fffbe9;border-color:#1d1a14;font-weight:700}
+.cbtns button[hidden]{display:none}
+body.tut #app{padding-top:calc(var(--ch,160px) + 14px)}
+.tut-hi{outline:3px solid #ffd84a!important;outline-offset:3px;border-radius:10px;animation:tutp 1.2s infinite}
+@keyframes tutp{50%{outline-color:rgba(255,216,74,.25)}}
+@media(prefers-reduced-motion:reduce){.tut-hi{animation:none}}
+</style>
+<style>header{flex-wrap:wrap}header .grow{flex:1 1 230px}</style>
 </head>
 <body>
 <main id="app">
-  <header><div class="grow"><h1>정상인 척</h1><p class="sub">프로토타입 · 첫째 밤: 야간 배달 기사 · 새벽 3시 무인 빨래방</p></div><button id="bGuide">가이드</button></header>
+  <header><div class="grow"><h1>정상인 척</h1><p class="sub">프로토타입 · 첫째 밤: 야간 배달 기사 · 새벽 3시 무인 빨래방</p></div><button id="bTut">튜토리얼</button><button id="bGuide">가이드</button></header>
   <div class="gauges">
     <div class="g"><small><span>불안 — 가득 차면 도망</span><b id="anxN">0</b></small><div class="bar"><i id="anxBar"></i></div></div>
     <div class="g"><small><span>호기심 — 가득 차면 안쪽 문으로</span><b id="curN">0</b></small><div class="bar"><i id="curBar"></i></div></div>
@@ -84,6 +101,7 @@ button.main{background:var(--warm);border-color:var(--warm);color:#231806;font-w
   <div class="row"><label><input type="checkbox" id="showMem" checked> 손님 기억 표시</label><span id="score"></span></div>
   <p class="legend">점선 부채꼴: 손님 시야 · ? 위화감(호기심↑) · ! 목격(불안↑) · 손님은 휴대폰을 보다가 가끔 고개를 든다(직전에 "고개 드는 중" 경고).</p>
 </main>
+<div id="coach" hidden><div class="cb" role="status" aria-live="polite"><div id="cStep"></div><p id="cText"></p><div class="cbtns"><button id="cSkip">튜토리얼 그만</button><button id="cNext" class="cmain">다음</button></div></div></div>
 <script>
 {
 const $=id=>document.getElementById(id);
@@ -116,6 +134,39 @@ const ROUTINE=[
  {a:'walk',to:TABLE,t:'접이대로'},{a:'fold',face:'basket',dur:12,t:'빨래를 개는 중'},
  {a:'walk',to:EXIT,t:'집에 간다'},{a:'leave'}];
 let V,G,sel=null,W=0,Hh=0,SC=1,last=0,run=false;
+const TUT={on:false,i:0,steps:[],h:0};const TKEY='tut-normal-v1';
+function coachShow(){
+  const s=TUT.steps[TUT.i];document.querySelectorAll('.tut-hi').forEach(e=>e.classList.remove('tut-hi'));
+  if(s.enter)s.enter();
+  if(s.done&&s.done()){TUT.i++;const i=TUT.i;setTimeout(()=>{if(TUT.on&&TUT.i===i){if(i>=TUT.steps.length)tutFinish();else coachShow()}},400)}
+  $('cStep').textContent=`튜토리얼 ${TUT.i+1} / ${TUT.steps.length}`;$('cText').innerHTML=s.say;
+  $('cNext').hidden=s.wait!=='next';$('cNext').textContent=TUT.i===TUT.steps.length-1?'실전 시작':'다음';
+  $('coach').hidden=false;document.body.classList.add('tut');
+  document.body.style.setProperty('--ch',$('coach').offsetHeight+'px');
+  render();
+  if(s.hl){const e=document.querySelector(s.hl);if(e){e.classList.add('tut-hi');setTimeout(()=>{const r=e.getBoundingClientRect(),top=$('coach').offsetHeight;if(r.top<top||r.bottom>innerHeight)scrollBy({top:r.top-top-(innerHeight-top-r.height)/2,behavior:'smooth'})},60)}}
+}
+function emit(ev,arg){if(!TUT.on)return;const s=TUT.steps[TUT.i];if(!s||s.wait!==ev||(s.when&&!s.when(arg)))return;TUT.i++;const i=TUT.i;setTimeout(()=>{if(TUT.on&&TUT.i===i){if(i>=TUT.steps.length)tutFinish();else coachShow()}},s.delay||250)}
+function coachNext(){TUT.i++;if(TUT.i>=TUT.steps.length)return tutFinish();coachShow()}
+function allowed(k){if(!TUT.on)return true;const s=TUT.steps[TUT.i];return!!(s&&s.allow&&s.allow.includes(k))}
+function tutFinish(){TUT.on=false;$('coach').hidden=true;document.body.classList.remove('tut');document.querySelectorAll('.tut-hi').forEach(e=>e.classList.remove('tut-hi'));try{localStorage.setItem(TKEY,'1')}catch(e){}tutAfter()}
+$('cNext').onclick=coachNext;$('cSkip').onclick=tutFinish;$('bTut').onclick=()=>tutBegin();
+
+TUT.steps=[
+ {wait:'next',say:'<b>연습</b>입니다. 손님은 의자에 앉아 <b>고개만</b> 돌려요. 제한 시간 없이 규칙을 익혀 봐요.',enter:()=>TUT.face='poster'},
+ {wait:'memo',when:id=>id==='poster',done:()=>V.mem.poster!==undefined,hl:'.fig',say:'빨간 부채꼴이 <b>손님의 시야</b>. 지금 <b>[벽 포스터]</b>를 보고 있어요(노란 테두리). 손님은 무언가를 <b>1초 넘게 보면 기억</b>합니다. 잠깐 기다려 보세요.'},
+ {wait:'next',hl:'.fig',say:'포스터 왼쪽 위에 <b>검은 점</b>이 생겼죠? <b>손님이 포스터를 기억했다</b>는 뜻이에요.'},
+ {wait:'change',when:a=>a.id==='poster'&&!a.w,allow:['poster'],hl:'#panel',enter:()=>TUT.face='tv',say:'손님이 <b>TV 쪽</b>으로 고개를 돌렸어요. 이제 포스터는 시야 밖! 평면도에서 <b>포스터를 누르고 [글자 한 자 바꾸기]</b>를 눌러 보세요.'},
+ {wait:'next',hl:'.fig',say:'바뀌었어요. 점이 <b>빨간색</b> = 손님 기억과 달라진 사물. 하지만 손님은 <b>아직 모릅니다.</b>'},
+ {wait:'notice',when:id=>id==='poster',enter:()=>TUT.face='poster',say:'손님이 다시 포스터 쪽을 봅니다…'},
+ {wait:'next',hl:'.gauges',say:'<b>"?" 위화감!</b> "어? 아까랑 다른데" — <b>호기심이 올랐어요.</b> 기본 공식: <b>보게 해서 기억시키고 → 안 볼 때 바꾸고 → 다시 보게 한다.</b> 기억하지 않은 사물은 바꿔도 손님이 몰라요.'},
+ {wait:'change',when:a=>a.id==='clock'&&a.w,allow:['clock'],hl:'#panel',enter:()=>TUT.face='clock',say:'이번엔 <b>일부러 실수</b>해 봐요. 손님이 <b>[벽시계]</b>를 보고 있어요. 시계를 누르고 바꿔 보세요.'},
+ {wait:'next',hl:'.gauges',say:'<b>"!" 목격!</b> 보는 앞에서 바꾸면 <b>불안이 크게</b> 올라요. 불안이 100이 되면 손님이 도망칩니다. 불안은 시간이 지나면 천천히 내려가요.'},
+ {wait:'next',say:'그 밖에: <b>형광등 깜빡임·노크</b>는 시야와 상관없이 깨어 있으면 알아채요. 손님이 <b>졸 때</b>는 조용한 변화가 안전하지만, <b>소리 나는 변화</b>(세탁기·자판기·노크)는 손님을 깨웁니다.'},
+ {wait:'next',say:'<b>목표</b>: 손님이 빨래를 다 개고 집에 가기 전에 <b>호기심 100</b> → 손님이 안쪽 문을 엽니다. 실전에서는 손님이 돌아다니고, 휴대폰을 보다가 가끔 고개를 들어요("고개 드는 중!" 경고). <b>[실전 시작]</b>을 누르면 시작 화면으로 갑니다.'}];
+function tutBegin(){reset();TUT.on=true;TUT.i=0;TUT.face='poster';V.x=CHAIR[0];V.y=CHAIR[1];V.f=-Math.PI/2;$('over').hidden=true;run=true;last=performance.now();coachShow()}
+function tutAfter(){TUT.face=null;reset();run=false;$('over').hidden=false;render()}
+
 
 function reset(){
   OBJ.forEach(o=>o.state=0);
@@ -126,6 +177,7 @@ function reset(){
 function step(){return ROUTINE[V.step]}
 function startStep(){const s=step();V.tl=s.dur||0;V.lookT=3+Math.random()*4;V.up=false;V.warnT=0;if(s.face){const o=OBJ.find(o=>o.id===s.face);V.f=Math.atan2(o.cyp-V.y,o.cxp-V.x)}if(s.a==='phone'||s.a==='doze')V.f=-Math.PI/2}
 function cone(){
+  if(TUT.on)return{fov:70,r:7};
   const s=step();
   if(V.mode==='flee'||V.mode==='enter')return{fov:110,r:6};
   switch(s.a){case'walk':return{fov:110,r:6};case'busy':return{fov:90,r:3.2};case'fold':return{fov:70,r:3};
@@ -144,6 +196,7 @@ function add(anx,cur){G.anx=Math.min(100,G.anx+anx);G.cur=Math.min(100,G.cur+cur
 
 function apply(o,c){
   if(G.end||G.cd>0)return;
+  if(TUT.on&&!allowed(o.id)){flash('지금은 위 안내를 따라 주세요');return}
   G.cd=1.4;G.changes++;
   const s=step();
   if(c.sound&&s.a==='doze'){V.step++;startStep();add(8,0);bubble('!');flash(`소리에 손님이 깼다`)}
@@ -152,6 +205,7 @@ function apply(o,c){
   if(c.only){if(witnessed){add(c.w.anx,c.w.cur);bubble('!');G.wit++}else flash('아무도 보지 않았다. 헛수고.');return}
   o.state++;o.last=c;
   if(witnessed){add(c.w.anx,c.w.cur);bubble('!');G.wit++;V.mem[o.id]=o.state}
+  emit('change',{id:o.id,w:witnessed});
 }
 let flashT=0;function flash(t){$('warn').textContent=t;flashT=2}
 
@@ -161,6 +215,7 @@ function move(to,dt,spd){
   V.f=Math.atan2(dy,dx);const k=Math.min(1,spd*dt/d);V.x+=dx*k;V.y+=dy*k;return false;
 }
 function update(dt){
+  if(TUT.on)return tutUpdate(dt);
   if(G.end)return;
   G.cd=Math.max(0,G.cd-dt);
   G.anx=Math.max(0,G.anx-1.1*dt);
@@ -184,15 +239,25 @@ function update(dt){
     if(s.a==='look'){V.lookT-=dt;if(V.lookT<=0){const o=OBJ[Math.floor(Math.random()*OBJ.length)];V.f=Math.atan2(o.cyp-V.y,o.cxp-V.x);V.lookT=2.2+Math.random()*1.5}}
     if(V.tl<=0){V.step++;startStep()}
   }
-  // 기억과 위화감
+  memTick(dt);
+}
+function memTick(dt){
   for(const o of OBJ){
     if(o.id==='lamp')continue;
     if(sees(o)){
       V.seenT[o.id]=(V.seenT[o.id]||0)+dt;
-      if(V.mem[o.id]===undefined){if(V.seenT[o.id]>=1.2)V.mem[o.id]=o.state}
-      else if(V.mem[o.id]!==o.state){const n=o.last&&o.last.n2||{anx:3,cur:8};add(n.anx,n.cur);V.mem[o.id]=o.state;bubble('?')}
+      if(V.mem[o.id]===undefined){if(V.seenT[o.id]>=1.2){V.mem[o.id]=o.state;emit('memo',o.id)}}
+      else if(V.mem[o.id]!==o.state){const n=o.last&&o.last.n2||{anx:3,cur:8};add(n.anx,n.cur);V.mem[o.id]=o.state;bubble('?');emit('notice',o.id)}
     }else V.seenT[o.id]=0;
   }
+}
+function tutUpdate(dt){
+  G.cd=Math.max(0,G.cd-dt);G.anx=Math.max(0,G.anx-1.1*dt);
+  if(flashT>0){flashT-=dt;if(flashT<=0)$('warn').textContent=''}
+  if(V.bubT>0)V.bubT-=dt;
+  V.x=CHAIR[0];V.y=CHAIR[1];
+  if(TUT.face){const o=OBJ.find(o=>o.id===TUT.face);const t=Math.atan2(o.cyp-V.y,o.cxp-V.x);const d=Math.atan2(Math.sin(t-V.f),Math.cos(t-V.f));V.f+=Math.max(-3*dt,Math.min(3*dt,d))}
+  memTick(dt);
 }
 function end(k){
   G.end=k;run=false;
@@ -262,6 +327,7 @@ function render(){
     if(ch)ht+=` · 손님이 아직 못 본 변화 <b>${ch}개</b>`;
     else if(!Object.keys(V.mem).length)ht+=' · 손님이 아직 아무것도 기억하지 않았다';
   }
+  if(TUT.on){ht='연습 중 — 위 안내를 따라 주세요.';$('act').textContent='손님: (연습) 의자에 앉아 고개만 돌린다'}
   $('hint').innerHTML=ht;
   if(sel){
     const seen=sees(sel)&&!G.end;
@@ -285,6 +351,9 @@ $('showMem').onchange=draw;
 function loop(t){const dt=Math.min(.05,(t-last)/1000||0);last=t;if(run){update(dt);render()}draw();requestAnimationFrame(loop)}
 $('bStart').onclick=()=>{reset();$('over').hidden=true;run=true;last=performance.now();render()};
 reset();render();requestAnimationFrame(loop);
+
+let tseen=false;try{tseen=localStorage.getItem(TKEY)==='1'}catch(e){}
+if(!tseen)tutBegin();
 }
 </script>
 <div id="gdShade" hidden></div>
@@ -310,7 +379,7 @@ q('gdSkip').onclick=close;
 addEventListener('keydown',e=>{if(q('gd').hidden)return;if(e.key==='ArrowRight')q('gdNext').click();if(e.key==='ArrowLeft')q('gdPrev').click();if(e.key==='Escape')close()});
 q('bGuide').onclick=()=>{i=0;show()};
 let seen=false;try{seen=localStorage.getItem(KEY)==='1'}catch(e){}
-if(!seen)setTimeout(()=>{i=0;show()},400);
+
 }
 </script>
 </body>
