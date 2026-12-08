@@ -1,0 +1,10 @@
+{
+  "extraKnownMarketplaces": {
+    "claude-common": {
+      "source": { "source": "github", "repo": "zmffkfkstm/claude-common" }
+    }
+  },
+  "enabledPlugins": {
+    "common@claude-common": true
+  }
+}
