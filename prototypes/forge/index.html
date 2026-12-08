@@ -1,0 +1,251 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>주사위 대장간 프로토타입</title>
+<meta name="claude:search" content="주사위를 굴려 모루 칸에 배치하고 담금질해 괴물을 쓰러뜨리는 로그라이크 프로토타입. 전투 사이에 주사위 면에 불꽃·두 배·얼음 같은 각인을 찍어 개조하고, 연쇄 계산으로 피해가 불어난다. 화롯불 색의 대장간 화면에서 터치로 플레이. 주사위 덱빌딩, 다이스 빌더 게임.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Do+Hyeon&family=Noto+Sans+KR:wght@400;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: 따뜻하고 투박한 대장간 모험. 쇳소리와 불꽃.
+   IDEA: 모루 위에 주사위를 올려 두들기는 작업대.
+   PICTURE: 괴물 카드 → 모루 4칸 → 굴린 주사위 → 주머니(각 주사위의 면).
+   COLOUR and TYPE: 숯 #1b1512, 화롯불 주황 #f08a2b, 쇠 회색 #8d8f94, 불꽃 노랑 #ffd166. Do Hyeon + Noto Sans KR.
+   LAYOUT: 한 열 작업대, 폰 우선, 최대 600px. */
+:root{color-scheme:dark;--bg:#1b1512;--ink:#f3e9dc;--dim:#b3a594;--fire:#f08a2b;--spark:#ffd166;--iron:#8d8f94;--panel:#261d18;--line:#3d3029;--red:#e5533f}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:radial-gradient(ellipse at 50% 100%,#3a2216 0%,var(--bg) 60%);color:var(--ink);font:15px/1.5 "Noto Sans KR",system-ui,sans-serif;min-height:100vh;overflow-x:clip}
+#app{max-width:600px;margin:0 auto;padding:12px 12px 28px}
+header{display:flex;align-items:center;gap:10px}
+h1{font:400 30px/1.05 "Do Hyeon",sans-serif;margin:0}
+.sub{margin:0;color:var(--dim);font-size:13px}
+.grow{flex:1}
+.stat{display:flex;gap:10px;font-weight:700;margin:8px 0}
+.stat span{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:4px 10px}
+button{font:inherit;color:inherit;background:#33261f;border:1px solid #574235;border-radius:12px;min-height:44px;padding:0 14px;cursor:pointer}
+button:focus-visible{outline:2px solid var(--spark);outline-offset:2px}
+button:disabled{opacity:.35;cursor:default}
+button.main{background:var(--fire);border-color:var(--fire);color:#241307;font-weight:700}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:12px}
+#mon{display:grid;grid-template-columns:72px minmax(0,1fr);gap:12px;align-items:center}
+#monPic{width:72px;height:72px;border-radius:50%;background:radial-gradient(circle at 35% 35%,#7b6a5c,#3a2e27);display:grid;place-items:center;font:400 30px "Do Hyeon",sans-serif;color:#1b1512}
+#monName{font:400 22px/1.1 "Do Hyeon",sans-serif}
+.hp{height:10px;border-radius:5px;background:#3a2e27;overflow:hidden;margin:4px 0}
+.hp i{display:block;height:100%;background:var(--red);transition:width .3s}
+#intent{font-size:13px;color:var(--dim)}
+#intent b{color:var(--spark)}
+#forge{margin:10px 0;text-align:center}
+.rule{font-size:12px;color:var(--dim);margin:0 0 8px}
+#anvil{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;background:linear-gradient(#55575c,#3a3c40);border-radius:14px;padding:10px;border-bottom:8px solid #26272a}
+.slot{aspect-ratio:1;border-radius:10px;border:2px dashed #6f7278;display:grid;place-items:center;position:relative;background:rgba(0,0,0,.15);cursor:pointer;min-height:56px}
+.slot.hot{box-shadow:0 0 0 3px var(--spark),0 0 26px var(--fire)}
+.pop{position:absolute;top:-24px;left:50%;transform:translateX(-50%);font:400 22px "Do Hyeon",sans-serif;color:var(--spark);text-shadow:0 2px 0 #000;animation:pop .5s}
+@keyframes pop{from{transform:translate(-50%,10px);opacity:0}}
+#preview{margin-top:8px;font-size:14px}
+#preview b{font:400 26px "Do Hyeon",sans-serif;color:var(--spark)}
+#big{font:400 44px/1 "Do Hyeon",sans-serif;color:var(--spark);min-height:44px;text-shadow:0 0 18px var(--fire)}
+.die{width:100%;max-width:64px;aspect-ratio:1;border-radius:12px;background:linear-gradient(145deg,#f6efe4,#d8ccbb);color:#2b1e16;display:grid;place-items:center;position:relative;font:400 30px/1 "Do Hyeon",sans-serif;box-shadow:0 4px 0 #8a7a66;border:none;padding:0;min-height:0}
+.die.sel{outline:3px solid var(--spark);outline-offset:2px}
+.die.rust{background:linear-gradient(145deg,#a5653a,#7a4321);color:#f3d2b5}
+.die.roll{animation:roll .35s}
+@keyframes roll{50%{transform:rotate(25deg) scale(.85)}}
+.badge{position:absolute;top:-6px;right:-6px;font:700 11px/1 "Noto Sans KR";background:var(--fire);color:#241307;border-radius:8px;padding:3px 5px}
+.ice{position:absolute;bottom:-6px;left:-6px;font:700 11px/1 "Noto Sans KR";background:#8fd3ff;color:#0b2233;border-radius:8px;padding:3px 5px}
+#tray{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:10px;min-height:70px;align-items:center;justify-items:center;margin:10px 0}
+.btns{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px}
+.btns button{min-height:52px;font-size:16px}
+#bag{margin-top:12px}
+#bag h2,.sheet h2{font:400 20px/1.1 "Do Hyeon",sans-serif;margin:0 0 6px}
+.drow{display:flex;gap:6px;align-items:center;margin:6px 0;flex-wrap:wrap}
+.drow>span{font-size:12px;color:var(--dim);width:42px}
+.face{width:38px;height:38px;border-radius:8px;background:#efe5d6;color:#2b1e16;display:grid;place-items:center;position:relative;font:400 18px "Do Hyeon";border:none;padding:0;min-height:0}
+.face.rust{background:#8b4f2a;color:#f3d2b5}
+.face .badge{font-size:9px;padding:2px 3px;top:-5px;right:-5px}
+.face.pick{outline:2px dashed var(--spark);cursor:pointer}
+#log{font-size:13px;color:var(--dim);min-height:22px;margin-top:6px}
+#modal{position:fixed;inset:0;background:rgba(15,10,8,.78);display:grid;place-items:end center;padding:12px;z-index:9;overflow:auto}
+#modal[hidden]{display:none}
+.sheet{width:min(600px,100%);background:#2a201a;border:1px solid #574235;border-radius:18px;padding:16px;max-height:92vh;overflow:auto}
+.sheet p{margin:0 0 10px;color:#e3d6c6}
+.opts{display:grid;gap:8px}
+.opts button{text-align:left;padding:8px 14px}
+.opts button span{display:block;font-size:12px;color:var(--dim)}
+.flash{animation:flash .4s}
+@keyframes flash{50%{background:#5a1f17}}
+@media(prefers-reduced-motion:reduce){.die.roll,.pop,.flash{animation:none}}
+</style>
+</head>
+<body>
+<main id="app">
+  <header><div class="grow"><h1>주사위 대장간</h1><p class="sub">프로토타입 · 마을 외곽 4전 + 보스 · 쇠검 하나</p></div><button id="bHelp">규칙</button></header>
+  <div class="stat"><span id="hpS">체력 40/40</span><span id="goldS">금화 0</span><span id="stageS">1/5</span></div>
+  <section id="mon" class="card"><div id="monPic">?</div><div><div id="monName"></div><div class="hp"><i id="monHp"></i></div><div id="monHpT" style="font-size:13px"></div><div id="intent"></div></div></section>
+  <section id="forge">
+    <div id="big"></div>
+    <p class="rule">쇠검 모루: 왼쪽부터 합산. 올린 주사위가 <b>3개 이상이고 왼→오로 계속 커지면 ×2</b>. 모루에 안 올린 주사위 = 방패.</p>
+    <div id="anvil"></div>
+    <div id="preview"></div>
+  </section>
+  <div id="tray"></div>
+  <div class="btns"><button id="bBellow">풀무: 선택한 것 다시 굴리기</button><button id="bQuench" class="main">담금질!</button></div>
+  <div id="log">주사위를 눌러 고른 뒤 모루 칸을 누르면 올라간다.</div>
+  <section id="bag" class="card"><h2>주머니 — 주사위의 모든 면</h2><div id="bagList"></div></section>
+</main>
+<div id="modal" hidden><div class="sheet" role="dialog" aria-modal="true"><h2 id="mT"></h2><p id="mX"></p><div id="mBody"></div></div></div>
+<script>
+{
+const $=id=>document.getElementById(id);
+const STAMPS=[
+ {id:'plus',n:'+2',d:'이 면의 눈 +2 (최대 12)'},
+ {id:'x2',n:'×2',d:'이 칸 계산 결과 2배'},
+ {id:'fire',n:'불꽃',d:'양옆 칸에 +3. 옆도 불꽃이면 +3 더 (연쇄)'},
+ {id:'ice',n:'얼음',d:'담금질 뒤에도 이 주사위가 모루 그 자리에 남는다'},
+ {id:'copy',n:'복제',d:'양옆 중 더 큰 눈을 그대로 복사'},
+ {id:'gold',n:'금',d:'피해와 함께 눈만큼 금화를 얻는다'},
+ {id:'blood',n:'피',d:'체력 −2, 이 칸 결과 3배'}];
+const BADGE={x2:'×2',fire:'불',ice:'얼',copy:'복',gold:'금',blood:'피'};
+const MON=[
+ {n:'진흙 슬라임',hp:20,pat:[['atk',5],['atk',6],['atk',4]]},
+ {n:'굶주린 늑대',hp:34,pat:[['atk',8],['atk',4],['atk',11]]},
+ {n:'녹 먹는 벌레떼',hp:48,pat:[['rust',0],['atk',7],['rust',0],['atk',10]]},
+ {n:'광산 골렘',hp:75,pat:[['atk',6],['guard',14],['atk',15]]},
+ {n:'용광로 정령 (보스)',hp:150,pat:[['atk',10],['rust',0],['atk',16],['heal',18]]}];
+let P,M,slots,sel,busy=false;
+const rnd=n=>Math.floor(Math.random()*n);
+const newDie=()=>({faces:[1,2,3,4,5,6].map(v=>({v,m:null,rust:false})),cur:null,frozen:-1});
+
+function newRun(){P={hp:40,max:40,gold:0,dice:[newDie(),newDie(),newDie(),newDie()],stage:0,bellows:2};startFight()}
+function startFight(){
+  const b=MON[P.stage];M={...b,hp:b.hp,max:b.hp,i:0,block:0};
+  slots=[null,null,null,null];P.dice.forEach(d=>d.frozen=-1);
+  log(`${M.n}이(가) 나타났다.`);startTurn();
+}
+function startTurn(){
+  sel=new Set();P.bellows=2;
+  P.dice.forEach((d,i)=>{if(d.frozen>=0){slots[d.frozen]=i}else{d.cur=d.faces[rnd(d.faces.length)]}});
+  render(true);
+}
+const placed=i=>slots.includes(i);
+function faceVal(f){return f.rust?0:f.v}
+
+/* 계산 엔진: 배치 → 단계별 로그 */
+function calc(){
+  const F=slots.map(i=>i==null?null:P.dice[i].cur);
+  const base=F.map(f=>f?faceVal(f):0);
+  const v=base.slice();
+  const notes=F.map(()=>[]);
+  F.forEach((f,j)=>{if(f&&!f.rust&&f.m==='copy'){const nb=[base[j-1]||0,base[j+1]||0];v[j]=Math.max(...nb);notes[j].push('복제')}});
+  F.forEach((f,j)=>{if(f&&!f.rust&&f.m==='fire'){for(const k of[j-1,j+1]){if(F[k]){v[k]+=3;notes[k].push('불+3');if(F[k].m==='fire'&&!F[k].rust){v[k]+=3;notes[k].push('연쇄+3')}}}}});
+  let gold=0,blood=0;
+  F.forEach((f,j)=>{if(!f||f.rust)return;if(f.m==='x2'){v[j]*=2;notes[j].push('×2')}if(f.m==='blood'){v[j]*=3;blood+=2;notes[j].push('피×3')}if(f.m==='gold'){gold+=base[j]}});
+  const seq=v.filter((_,j)=>F[j]).map((_,k)=>k);const order=F.map((f,j)=>f?base[j]:null).filter(x=>x!==null);
+  const inc=order.length>=3&&order.every((x,k)=>k===0||x>order[k-1]);
+  const sum=v.reduce((a,b,j)=>a+(F[j]?b:0),0);
+  const total=inc?sum*2:sum;
+  const shield=P.dice.reduce((a,d,i)=>a+(placed(i)?0:faceVal(d.cur)),0);
+  return{F,v,notes,inc,total,gold,blood,shield};
+}
+
+/* ---------- 입력 ---------- */
+function tapDie(i){if(busy)return;sel.has(i)?sel.delete(i):sel.add(i);render()}
+function tapSlot(j){
+  if(busy)return;
+  if(slots[j]!=null){const i=slots[j];if(P.dice[i].frozen>=0){log('얼음 주사위는 이번 턴 그 자리에 고정.');return}slots[j]=null;render();return}
+  const first=[...sel].find(i=>!placed(i));if(first==null){log('먼저 아래 주사위를 눌러 고르세요.');return}
+  slots[j]=first;sel.delete(first);render();
+}
+$('bBellow').onclick=()=>{
+  if(busy||P.bellows<=0)return;const l=[...sel].filter(i=>!placed(i));if(!l.length){log('다시 굴릴 주사위를 먼저 고르세요.');return}
+  l.forEach(i=>{const d=P.dice[i];d.cur=d.faces[rnd(d.faces.length)]});P.bellows--;sel.clear();log(`풀무질! ${l.length}개를 다시 굴렸다.`);render(true,l);
+};
+$('bQuench').onclick=async()=>{
+  if(busy)return;if(!slots.some(s=>s!=null)){log('모루에 주사위를 하나 이상 올리세요.');return}
+  busy=true;const r=calc();const slotEls=[...document.querySelectorAll('.slot')];
+  let run=0;
+  for(let j=0;j<4;j++){if(!r.F[j])continue;run+=r.v[j];slotEls[j].classList.add('hot');const p=document.createElement('span');p.className='pop';p.textContent=r.v[j];slotEls[j].appendChild(p);$('big').textContent=run;clang(300+j*90);await wait(330);slotEls[j].classList.remove('hot')}
+  if(r.inc){$('big').textContent=`${run} ×2 = ${r.total}`;clang(820);await wait(500)}
+  let dmg=Math.max(0,r.total-M.block);if(M.block)log(`골렘의 방어 ${M.block}에 막혔다.`);M.block=0;
+  M.hp=Math.max(0,M.hp-dmg);P.gold+=r.gold;P.hp-=r.blood;
+  log(`피해 ${dmg}${r.gold?` · 금화 +${r.gold}`:''}${r.blood?` · 피 −${r.blood}`:''} · 방패 ${r.shield}`);
+  P.dice.forEach((d,i)=>{d.frozen=-1;const j=slots.indexOf(i);if(j>=0&&d.cur.m==='ice'&&!d.cur.rust)d.frozen=j});
+  slots=[null,null,null,null];
+  render();await wait(450);
+  if(M.hp<=0){busy=false;$('big').textContent='';return victory()}
+  // 괴물 행동
+  const [k,n]=M.pat[M.i%M.pat.length];M.i++;
+  if(k==='atk'){const hit=Math.max(0,n-r.shield);P.hp-=hit;log(`${M.n}의 공격 ${n} − 방패 ${r.shield} = ${hit}`);if(hit){$('app').classList.remove('flash');void $('app').offsetWidth;$('app').classList.add('flash')}}
+  if(k==='rust'){const d=P.dice[rnd(P.dice.length)];const f=d.faces.filter(f=>!f.rust);if(f.length){const x=f[rnd(f.length)];x.rust=true;log(`면 하나(${x.v})에 녹이 슬었다! 녹슨 면은 0.`)}}
+  if(k==='guard'){M.block=n;log(`${M.n}이(가) 몸을 굳혔다. 다음 피해 −${n}.`)}
+  if(k==='heal'){M.hp=Math.min(M.max,M.hp+n);log(`${M.n}이(가) 불길을 삼켜 ${n} 회복.`)}
+  busy=false;$('big').textContent='';
+  if(P.hp<=0)return defeat();
+  startTurn();
+};
+const wait=ms=>new Promise(r=>setTimeout(r,ms));
+let ac;function clang(f){try{ac=ac||new (window.AudioContext||window.webkitAudioContext)();const o=ac.createOscillator(),g=ac.createGain();o.type='square';o.frequency.value=f;g.gain.value=.05;g.gain.exponentialRampToValueAtTime(.0001,ac.currentTime+.18);o.connect(g).connect(ac.destination);o.start();o.stop(ac.currentTime+.2)}catch(e){}}
+
+/* ---------- 보상·상점 ---------- */
+function victory(){
+  P.gold+=10;log(`${M.n}을(를) 쓰러뜨렸다! 금화 +10`);render();
+  if(P.stage===MON.length-1)return modal('마을을 지켰다',`보스까지 쓰러뜨렸다. 남은 체력 ${P.hp}. 본편은 지역 3개, 무기 8종, 각인 40종으로 이어진다.`,opts([{t:'처음부터 다시',f:()=>{close();newRun()}}]));
+  const pick=[...STAMPS].sort(()=>Math.random()-.5).slice(0,3);
+  modal('전리품: 각인 하나',`면에 찍을 각인을 고른다. 다음에 주사위와 면을 고른다.`,opts(pick.map(s=>({t:`[${s.n}] 각인`,s:s.d,f:()=>chooseFace(s,()=>shop())})).concat([{t:'건너뛰기',f:shop}])));
+}
+function chooseFace(s,next){
+  close();
+  modal(`[${s.n}] 찍을 면 고르기`,'점선 면을 누른다. 기존 각인은 덮어쓴다.',bagHTML(true));
+  document.querySelectorAll('#mBody .face').forEach(b=>b.onclick=()=>{
+    const f=P.dice[b.dataset.d].faces[b.dataset.f];
+    if(s.id==='plus')f.v=Math.min(12,f.v+2);else f.m=s.id;
+    log(`${+b.dataset.d+1}번 주사위 면에 [${s.n}] 각인.`);close();render();next();
+  });
+}
+function shop(){
+  close();
+  const items=[
+   {t:'새 6면 주사위 — 12금',s:'주사위가 늘면 모루를 채우기 쉽고 방패도 커진다',c:12,f:()=>P.dice.push(newDie())},
+   {t:'면 늘리기 — 10금',s:'주사위 하나에 눈 7짜리 면을 두들겨 붙인다(찌그러짐)',c:10,f:()=>{const d=P.dice[rnd(P.dice.length)];d.faces.push({v:d.faces.length+1,m:null,rust:false});log(`주사위 하나가 ${d.faces.length}면이 되었다.`)}},
+   {t:'녹 닦기 — 6금',s:'모든 녹을 벗긴다',c:6,f:()=>P.dice.forEach(d=>d.faces.forEach(f=>f.rust=false))},
+   {t:'숯불에 쉬기 — 6금',s:'체력 +12',c:6,f:()=>P.hp=Math.min(P.max,P.hp+12)},
+   {t:'각인 하나 사기 — 9금',s:'무작위 각인 3개 중 하나',c:9,f:()=>{const pick=[...STAMPS].sort(()=>Math.random()-.5).slice(0,3);modal('각인 고르기','',opts(pick.map(s=>({t:`[${s.n}]`,s:s.d,f:()=>chooseFace(s,shop)}))));return'hold'}}];
+  modal(`대장간 — 금화 ${P.gold}`,'사고 싶은 것을 고르거나 다음 전투로.',opts(items.map(it=>({t:it.t,s:it.s,dis:P.gold<it.c,f:()=>{if(P.gold<it.c)return;P.gold-=it.c;const h=it.f();render();if(h!=='hold')shop()}})).concat([{t:'다음 전투로 →',main:1,f:()=>{close();P.stage++;startFight()}}])));
+}
+function defeat(){render();modal('대장장이가 쓰러졌다',`${M.n}에게 졌다. ${P.stage+1}번째 전투. 다른 각인 조합을 노려 보자.`,opts([{t:'처음부터 다시',f:()=>{close();newRun()}}]))}
+
+/* ---------- 그리기 ---------- */
+function dieHTML(d,i,cls=''){
+  const f=d.cur;return`<button class="die ${f.rust?'rust':''} ${sel.has(i)?'sel':''} ${cls}" data-i="${i}" aria-label="${i+1}번 주사위 ${faceVal(f)}">${faceVal(f)}${f.m&&!f.rust?`<span class="badge">${BADGE[f.m]}</span>`:''}${d.frozen>=0?'<span class="ice">고정</span>':''}</button>`;
+}
+function bagHTML(pick){
+  return P.dice.map((d,i)=>`<div class="drow"><span>${i+1}번 ${d.faces.length}면</span>${d.faces.map((f,k)=>`<button class="face ${f.rust?'rust':''} ${pick?'pick':''}" data-d="${i}" data-f="${k}" ${pick?'':'tabindex="-1"'}>${f.rust?0:f.v}${f.m?`<span class="badge">${BADGE[f.m]}</span>`:''}</button>`).join('')}</div>`).join('');
+}
+function render(rolled=false,which=null){
+  $('hpS').textContent=`체력 ${Math.max(0,P.hp)}/${P.max}`;$('goldS').textContent=`금화 ${P.gold}`;$('stageS').textContent=`${P.stage+1}/${MON.length}`;
+  $('monName').textContent=M.n;$('monPic').textContent=M.n[0];
+  $('monHp').style.width=(M.hp/M.max*100)+'%';$('monHpT').textContent=`체력 ${M.hp}/${M.max}${M.block?` · 방어 ${M.block}`:''}`;
+  const [k,n]=M.pat[M.i%M.pat.length];
+  $('intent').innerHTML='다음 행동: '+({atk:`<b>공격 ${n}</b> (방패로 막을 수 있다)`,rust:'<b>녹 슬게 하기</b> (주사위 면 하나가 0이 된다)',guard:`<b>몸 굳히기</b> (다음 피해 −${n})`,heal:`<b>회복 ${n}</b>`})[k];
+  $('anvil').innerHTML=slots.map((i,j)=>`<div class="slot" data-j="${j}">${i!=null?dieHTML(P.dice[i],i):''}</div>`).join('');
+  $('tray').innerHTML=P.dice.map((d,i)=>placed(i)?'':dieHTML(d,i,rolled&&(!which||which.includes(i))?'roll':'')).join('');
+  document.querySelectorAll('#tray .die').forEach(b=>b.onclick=()=>tapDie(+b.dataset.i));
+  document.querySelectorAll('.slot').forEach(s=>s.onclick=()=>tapSlot(+s.dataset.j));
+  const r=calc();
+  $('preview').innerHTML=slots.some(s=>s!=null)?`예상 피해 <b>${r.total}</b>${r.inc?' (쇠검 ×2!)':''} · 방패 ${r.shield}${r.gold?` · 금화 +${r.gold}`:''}`:`모루가 비었다 · 방패 ${r.shield}`;
+  $('bBellow').textContent=`풀무: 고른 것 다시 굴리기 (${P.bellows})`;$('bBellow').disabled=P.bellows<=0;
+  $('bagList').innerHTML=bagHTML(false);
+}
+function log(t){$('log').textContent=t}
+let curOpts=[];
+function opts(list){curOpts=list;return`<div class="opts">${list.map((o,k)=>`<button data-k="${k}" class="${o.main?'main':''}" ${o.dis?'disabled':''}>${o.t}${o.s?`<span>${o.s}</span>`:''}</button>`).join('')}</div>`}
+function modal(t,x,body){
+  $('mT').textContent=t;$('mX').textContent=x;$('mBody').innerHTML=body;$('modal').hidden=false;
+  const list=curOpts;document.querySelectorAll('#mBody .opts button').forEach(b=>b.onclick=()=>list[b.dataset.k].f());
+}
+function close(){$('modal').hidden=true}
+$('bHelp').onclick=()=>modal('규칙','1) 주사위를 굴린다. 2) 아래 주사위를 눌러 고르고, 모루 칸을 눌러 올린다(다시 누르면 내린다). 3) 풀무(턴당 2번)로 고른 주사위를 다시 굴릴 수 있다. 4) 담금질하면 모루 위 주사위가 왼쪽부터 계산되어 피해가 된다. 모루에 안 올린 주사위의 눈 합은 방패가 되어 괴물의 공격을 막는다. 5) 전투에서 이기면 각인을 얻어 주사위 면에 찍는다. 불꽃은 이웃을, 복제는 큰 이웃을 따라 하고, 얼음은 자리를 지킨다.',opts([{t:'알겠다',f:close}]));
+newRun();
+}
+</script>
+</body>
+</html>

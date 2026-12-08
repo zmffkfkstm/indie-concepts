@@ -1,0 +1,261 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>정상인 척 프로토타입</title>
+<meta name="claude:search" content="새벽 무인 빨래방을 위에서 내려다보는 관찰·잠입 퍼즐 프로토타입. 플레이어는 빨래방에 깃든 존재가 되어, 손님의 시야 밖에서 사물을 조금씩 바꿔 호기심을 키우고 안쪽 문으로 유도한다. 손님이 보는 앞에서 바꾸면 불안이 올라 도망친다. 이상현상 찾기 게임을 뒤집은 역할 반전 게임.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Do+Hyeon&family=Noto+Sans+KR:wght@400;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: 기묘하고 쓸쓸한 새벽. 조용한 긴장.
+   IDEA: 무인 빨래방 평면도 — 형광등 아래 손님 한 명과 그의 시야.
+   PICTURE: 캔버스 평면도가 화면 대부분. 시야 원뿔이 주인공.
+   COLOUR and TYPE: 형광 청백 #dfe9ec 바닥, 남색 밤 #0f1418, 안쪽 문의 따뜻한 노랑 #f2b84b, 불안 빨강, 호기심 파랑. Do Hyeon + Noto Sans KR.
+   LAYOUT: 게이지 줄 → 평면도 → 상태 → 사물 패널. 폰 한 열. */
+:root{color-scheme:dark;--bg:#0f1418;--ink:#e7eef0;--dim:#93a3aa;--anx:#e5533f;--cur:#4c8ff0;--warm:#f2b84b;--panel:#172027;--line:#2a3640}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 "Noto Sans KR",system-ui,sans-serif;overflow-x:clip}
+#app{max-width:600px;margin:0 auto;padding:12px 12px 28px}
+header{display:flex;gap:10px;align-items:center;margin-bottom:8px}
+h1{font:400 30px/1.05 "Do Hyeon",sans-serif;margin:0}
+.sub{margin:0;color:var(--dim);font-size:13px}
+.grow{flex:1}
+button{font:inherit;color:inherit;background:#22303a;border:1px solid #36495a;border-radius:12px;min-height:44px;padding:0 14px;cursor:pointer}
+button:focus-visible{outline:2px solid var(--warm);outline-offset:2px}
+button:disabled{opacity:.35;cursor:default}
+button.main{background:var(--warm);border-color:var(--warm);color:#231806;font-weight:700}
+.gauges{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px;margin-bottom:8px}
+.g small{display:flex;justify-content:space-between;font-size:12px;color:var(--dim)}
+.bar{height:12px;border-radius:6px;background:#22303a;overflow:hidden}
+.bar i{display:block;height:100%;width:0;transition:width .2s}
+#anxBar{background:var(--anx)}#curBar{background:var(--cur)}
+.fig{position:relative;border-radius:16px;overflow:hidden;border:1px solid var(--line);aspect-ratio:10/8;background:#0b1013}
+.fig canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:manipulation}
+#status{margin:8px 0;min-height:48px;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+#act{font-weight:700}
+#warn{color:var(--anx);font-weight:700}
+#panel{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:12px;min-height:120px}
+#panel h2{font:400 22px/1.1 "Do Hyeon",sans-serif;margin:0 0 4px}
+#panel p{margin:0 0 8px;color:var(--dim);font-size:13px}
+#opts{display:grid;gap:8px}
+#opts button{text-align:left;padding:8px 12px}
+#opts button span{display:block;font-size:12px;color:var(--dim)}
+.seen{color:var(--anx);font-weight:700}
+.row{display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin-top:10px;font-size:13px;color:var(--dim)}
+.row label{display:flex;gap:6px;align-items:center;min-height:44px}
+#over{position:absolute;inset:0;background:rgba(8,12,15,.82);display:grid;place-items:center;text-align:center;padding:18px}
+#over[hidden]{display:none}
+#over h2{font:400 30px/1.1 "Do Hyeon",sans-serif;margin:0 0 8px}
+#over p{margin:0 0 14px;color:#cdd8dc;max-width:40ch}
+.legend{font-size:12px;color:var(--dim);margin-top:8px}
+</style>
+</head>
+<body>
+<main id="app">
+  <header><div class="grow"><h1>정상인 척</h1><p class="sub">프로토타입 · 첫째 밤: 야간 배달 기사 · 새벽 3시 무인 빨래방</p></div></header>
+  <div class="gauges">
+    <div class="g"><small><span>불안 — 가득 차면 도망</span><b id="anxN">0</b></small><div class="bar"><i id="anxBar"></i></div></div>
+    <div class="g"><small><span>호기심 — 가득 차면 안쪽 문으로</span><b id="curN">0</b></small><div class="bar"><i id="curBar"></i></div></div>
+  </div>
+  <div class="fig"><canvas id="cv"></canvas>
+    <div id="over"><div><h2 id="oTitle">당신은 이 빨래방에 깃든 것</h2><p id="oText">손님이 <b>안쪽 문</b>을 열게 만들어라. 손님이 <b>보는 앞</b>에서 바꾸면 불안이 크게 오른다. 손님이 <b>봐 둔 사물</b>을 안 볼 때 바꾸면, 다시 봤을 때 "어? 아까랑 다른데" — 호기심이 오른다. 사물을 눌러 고른다.</p><button class="main" id="bStart">밤 시작</button></div></div>
+  </div>
+  <div id="status"><span id="act">—</span><span id="warn"></span></div>
+  <section id="panel"><h2 id="pName">사물을 누르세요</h2><p id="pDesc">평면도에서 사물을 누르면 할 수 있는 변화가 나온다. 노란 테두리 = 지금 손님 시야 안. 작은 점 = 손님이 기억하는 사물.</p><div id="opts"></div></section>
+  <div class="row"><label><input type="checkbox" id="showMem" checked> 손님 기억 표시</label><span id="score"></span></div>
+  <p class="legend">점선 부채꼴: 손님 시야 · ? 위화감(호기심↑) · ! 목격(불안↑) · 손님은 휴대폰을 보다가 가끔 고개를 든다(직전에 "고개 드는 중" 경고).</p>
+</main>
+<script>
+{
+const $=id=>document.getElementById(id);
+const cv=$('cv'),cx=cv.getContext('2d');
+const RW=10,RH=8;
+const EXIT=[0.9,7.6],BACK=[9.2,1.0],CHAIR=[4.6,5.3],WASH=[3.1,1.9],VEND=[8.3,3.8],TABLE=[7.3,5.7];
+// 변화: w=목격 시 {anx,cur}, n=나중에 알아챔 {anx,cur}, sound=조는 손님을 깨움, glob=시야와 무관(깨어 있으면 앎), only=목격 시에만 효과
+const OBJ=[
+ {id:'lamp',n:'형광등',x:4.2,y:3.6,w:1.6,h:.25,d:'방 전체를 비춘다. 깜빡임은 어디서든 보인다.',ch:[{n:'깜빡이기',glob:1,w:{anx:10,cur:7},hint:'깨어 있으면 무조건 알아챔. 불안 중 · 호기심 소'}]},
+ {id:'wash',n:'세탁기 3번',x:2.6,y:.5,w:1,h:.9,d:'손님이 빨래를 넣은 세탁기.',ch:[{n:'혼자 돌기',sound:1,w:{anx:14,cur:8},n2:{anx:3,cur:9},hint:'소리 남(조는 손님 깨움)'},{n:'문 열어 두기',w:{anx:8,cur:5},n2:{anx:2,cur:11},hint:'조용함'}]},
+ {id:'tv',n:'낡은 TV',x:.15,y:2.7,w:.45,h:1.2,d:'벽에 걸린 TV. 늘 홈쇼핑 채널.',ch:[{n:'채널 바꾸기',w:{anx:9,cur:6},n2:{anx:2,cur:10},hint:''},{n:'손님 얼굴 비추기',w:{anx:30,cur:22},n2:{anx:12,cur:20},hint:'위험·고수익'}]},
+ {id:'vend',n:'자판기',x:9.35,y:3.2,w:.5,h:1.2,d:'커피 자판기.',ch:[{n:'음료 하나 떨어뜨리기',sound:1,w:{anx:12,cur:9},n2:{anx:3,cur:10},hint:'소리 남'}]},
+ {id:'mirror',n:'벽 거울',x:4.4,y:7.6,w:1.4,h:.25,d:'아래쪽 벽의 전신 거울.',ch:[{n:'반사가 늦게 움직이기',only:1,w:{anx:20,cur:30},hint:'손님이 보고 있을 때만 효과. 안 보면 헛수고'}]},
+ {id:'chair',n:'플라스틱 의자',x:4.25,y:5.6,w:.7,h:.6,d:'손님이 앉는 의자.',ch:[{n:'방향 살짝 돌리기',w:{anx:16,cur:4},n2:{anx:2,cur:9},hint:''}]},
+ {id:'poster',n:'벽 포스터',x:6.0,y:.15,w:1.2,h:.3,d:'"세제 무료" 포스터.',ch:[{n:'글자 한 자 바꾸기',w:{anx:6,cur:5},n2:{anx:1,cur:12},hint:'눈치채기 어렵지만 안전'}]},
+ {id:'clock',n:'벽시계',x:1.1,y:.15,w:.6,h:.3,d:'3시 12분.',ch:[{n:'바늘 거꾸로',w:{anx:10,cur:6},n2:{anx:2,cur:11},hint:''}]},
+ {id:'basket',n:'빨래 접이대',x:6.8,y:6.2,w:1.2,h:.7,d:'빨래를 개는 탁자. 바구니가 있다.',ch:[{n:'양말 한 짝 숨기기',w:{anx:14,cur:6},n2:{anx:4,cur:18},hint:'개는 중에 알아채면 큼'}]},
+ {id:'floor',n:'바닥',x:7.6,y:2.2,w:1.2,h:.8,d:'안쪽 문 앞 바닥.',ch:[{n:'젖은 발자국 남기기',w:{anx:16,cur:10},n2:{anx:5,cur:16},hint:'안쪽 문으로 이어진다'}]},
+ {id:'back',n:'안쪽 문',x:8.9,y:.15,w:.9,h:.35,d:'"관계자 외 출입 금지". 틈으로 따뜻한 빛.',ch:[{n:'살짝 열어 두기',w:{anx:12,cur:10},n2:{anx:6,cur:16},hint:''},{n:'노크하기',glob:1,sound:1,w:{anx:12,cur:13},hint:'깨어 있으면 무조건 들림'}]},
+];
+OBJ.forEach(o=>{o.cxp=o.x+o.w/2;o.cyp=o.y+o.h/2;o.state=0});
+const ROUTINE=[
+ {a:'walk',to:WASH,t:'빨래를 넣으러 간다'},{a:'busy',face:'wash',dur:5,t:'세탁기에 빨래를 넣는 중'},
+ {a:'walk',to:CHAIR,t:'의자로'},{a:'phone',dur:24,t:'의자에서 휴대폰 보는 중'},
+ {a:'walk',to:VEND,t:'자판기로'},{a:'busy',face:'vend',dur:5,t:'커피를 뽑는 중'},
+ {a:'walk',to:CHAIR,t:'의자로'},{a:'doze',dur:16,t:'꾸벅꾸벅 조는 중 (소리 나는 변화는 깨운다)'},
+ {a:'phone',dur:12,t:'다시 휴대폰'},
+ {a:'walk',to:WASH,t:'세탁기를 확인하러'},{a:'busy',face:'wash',dur:5,t:'빨래를 꺼내는 중'},
+ {a:'walk',to:CHAIR,t:'의자로'},{a:'look',dur:16,t:'건조를 기다리며 두리번거리는 중'},
+ {a:'walk',to:TABLE,t:'접이대로'},{a:'fold',face:'basket',dur:12,t:'빨래를 개는 중'},
+ {a:'walk',to:EXIT,t:'집에 간다'},{a:'leave'}];
+let V,G,sel=null,W=0,Hh=0,SC=1,last=0,run=false;
+
+function reset(){
+  OBJ.forEach(o=>o.state=0);
+  V={x:EXIT[0],y:EXIT[1],f:-Math.PI/2,step:0,tl:0,mem:{},seenT:{},bub:null,bubT:0,lookT:0,warnT:0,up:false,look:null,mode:'routine'};
+  G={anx:0,cur:0,cd:0,changes:0,wit:0,end:null};
+  startStep();
+}
+function step(){return ROUTINE[V.step]}
+function startStep(){const s=step();V.tl=s.dur||0;V.lookT=3+Math.random()*4;V.up=false;V.warnT=0;if(s.face){const o=OBJ.find(o=>o.id===s.face);V.f=Math.atan2(o.cyp-V.y,o.cxp-V.x)}if(s.a==='phone'||s.a==='doze')V.f=-Math.PI/2}
+function cone(){
+  const s=step();
+  if(V.mode==='flee'||V.mode==='enter')return{fov:110,r:6};
+  switch(s.a){case'walk':return{fov:110,r:6};case'busy':return{fov:90,r:3.2};case'fold':return{fov:70,r:3};
+    case'phone':return V.up?{fov:100,r:7}:{fov:44,r:2.2};case'doze':return null;case'look':return{fov:100,r:7};default:return null}
+}
+function sees(o){
+  const c=cone();if(!c)return false;
+  const dx=o.cxp-V.x,dy=o.cyp-V.y,d=Math.hypot(dx,dy);
+  if(d>c.r+Math.max(o.w,o.h)/2)return false;
+  let a=Math.atan2(dy,dx)-V.f;a=Math.atan2(Math.sin(a),Math.cos(a));
+  return Math.abs(a)<=c.fov*Math.PI/360+.12;
+}
+function awake(){return step().a!=='doze'}
+function bubble(t){V.bub=t;V.bubT=1.6}
+function add(anx,cur){G.anx=Math.min(100,G.anx+anx);G.cur=Math.min(100,G.cur+cur)}
+
+function apply(o,c){
+  if(G.end||G.cd>0)return;
+  G.cd=1.4;G.changes++;
+  const s=step();
+  if(c.sound&&s.a==='doze'){V.step++;startStep();add(8,0);bubble('!');flash(`소리에 손님이 깼다`)}
+  if(c.glob){if(awake()){add(c.w.anx,c.w.cur);bubble('!');G.wit++}return render()}
+  const witnessed=sees(o);
+  if(c.only){if(witnessed){add(c.w.anx,c.w.cur);bubble('!');G.wit++}else flash('아무도 보지 않았다. 헛수고.');return}
+  o.state++;o.last=c;
+  if(witnessed){add(c.w.anx,c.w.cur);bubble('!');G.wit++;V.mem[o.id]=o.state}
+}
+let flashT=0;function flash(t){$('warn').textContent=t;flashT=2}
+
+function move(to,dt,spd){
+  const dx=to[0]-V.x,dy=to[1]-V.y,d=Math.hypot(dx,dy);
+  if(d<.05)return true;
+  V.f=Math.atan2(dy,dx);const k=Math.min(1,spd*dt/d);V.x+=dx*k;V.y+=dy*k;return false;
+}
+function update(dt){
+  if(G.end)return;
+  G.cd=Math.max(0,G.cd-dt);
+  G.anx=Math.max(0,G.anx-1.1*dt);
+  if(flashT>0){flashT-=dt;if(flashT<=0)$('warn').textContent=''}
+  if(V.bubT>0)V.bubT-=dt;
+  if(V.mode==='flee'){if(move(EXIT,dt,3.4))end('lose');return}
+  if(V.mode==='enter'){if(move([BACK[0],BACK[1]+.5],dt,1.1))end('win');return}
+  if(G.anx>=100){V.mode='flee';bubble('!!');return}
+  if(G.cur>=100){V.mode='enter';bubble('…');return}
+  const s=step();
+  if(s.a==='leave')return end('leave');
+  if(s.a==='walk'){if(move(s.to,dt,1.7)){V.step++;startStep()}}
+  else{
+    V.tl-=dt;
+    if(s.a==='phone'){
+      V.lookT-=dt;
+      if(!V.up&&V.lookT<.8&&V.lookT>0)V.warnT=V.lookT;
+      if(!V.up&&V.lookT<=0){V.up=true;V.lookT=2.2;V.warnT=0;const o=OBJ[Math.floor(Math.random()*OBJ.length)];V.f=Math.atan2(o.cyp-V.y,o.cxp-V.x)}
+      else if(V.up&&V.lookT<=0){V.up=false;V.f=-Math.PI/2;V.lookT=4+Math.random()*5}
+    }
+    if(s.a==='look'){V.lookT-=dt;if(V.lookT<=0){const o=OBJ[Math.floor(Math.random()*OBJ.length)];V.f=Math.atan2(o.cyp-V.y,o.cxp-V.x);V.lookT=2.2+Math.random()*1.5}}
+    if(V.tl<=0){V.step++;startStep()}
+  }
+  // 기억과 위화감
+  for(const o of OBJ){
+    if(o.id==='lamp')continue;
+    if(sees(o)){
+      V.seenT[o.id]=(V.seenT[o.id]||0)+dt;
+      if(V.mem[o.id]===undefined){if(V.seenT[o.id]>=1.2)V.mem[o.id]=o.state}
+      else if(V.mem[o.id]!==o.state){const n=o.last&&o.last.n2||{anx:3,cur:8};add(n.anx,n.cur);V.mem[o.id]=o.state;bubble('?')}
+    }else V.seenT[o.id]=0;
+  }
+}
+function end(k){
+  G.end=k;run=false;
+  const t={win:['안쪽 문이 열렸다','손님이 홀린 듯 안쪽 문을 열고 들어갔다. 본편이라면 다음 밤으로, 그리고 문 너머의 이야기가 조금 열린다.'],
+    lose:['손님이 도망쳤다','빨래도 두고 뛰쳐나갔다. 보는 앞에서 너무 많이 바꿨다. 고개를 돌린 틈을 노려 보자.'],
+    leave:['평범한 밤','손님은 빨래를 다 개고 집에 갔다. 아무 일도 없었다. 호기심이 모자랐다.']}[k];
+  $('oTitle').textContent=t[0];$('oText').textContent=`${t[1]} · 변화 ${G.changes}회 · 목격 ${G.wit}회`;
+  $('bStart').textContent='다시 하기';$('over').hidden=false;
+}
+
+/* ---------- draw ---------- */
+function size(){const r=cv.getBoundingClientRect(),d=devicePixelRatio||1;W=r.width;Hh=r.height;cv.width=W*d;cv.height=Hh*d;cx.setTransform(d,0,0,d,0,0);SC=W/RW;draw()}
+const ro=new ResizeObserver(size);ro.observe(cv);
+function rr(x,y,w,h,r){cx.beginPath();cx.roundRect?cx.roundRect(x,y,w,h,r):cx.rect(x,y,w,h)}
+function draw(){
+  if(!V)return;
+  const s=SC;cx.clearRect(0,0,W,Hh);
+  // 바닥
+  for(let i=0;i<RW;i++)for(let j=0;j<RH;j++){cx.fillStyle=(i+j)%2?'#cfdcdf':'#c3d2d6';cx.fillRect(i*s,j*s,s+1,s+1)}
+  // 형광 빛
+  const lg=cx.createRadialGradient(5*s,3.8*s,0,5*s,3.8*s,6*s);lg.addColorStop(0,'rgba(240,252,255,.35)');lg.addColorStop(1,'rgba(10,20,30,.35)');cx.fillStyle=lg;cx.fillRect(0,0,W,Hh);
+  // 안쪽 문 빛
+  const bg=cx.createRadialGradient(9.35*s,.4*s,0,9.35*s,.4*s,2.6*s);bg.addColorStop(0,'rgba(242,184,75,.55)');bg.addColorStop(1,'rgba(242,184,75,0)');cx.fillStyle=bg;cx.fillRect(6*s,0,4*s,3*s);
+  // 벽
+  cx.strokeStyle='#2b3a44';cx.lineWidth=s*.14;cx.strokeRect(s*.07,s*.07,W-s*.14,Hh-s*.14);
+  cx.fillStyle='#c3d2d6';cx.fillRect(.4*s,Hh-.2*s,1*s,.25*s);
+  // 장식 세탁기·건조기
+  for(let i=0;i<5;i++){if(i===2)continue;const x=.5+i*1.05;cx.fillStyle='#eef3f4';rr(x*s,.5*s,.95*s,.9*s,6);cx.fill();cx.strokeStyle='#7d8e96';cx.lineWidth=1;cx.stroke();cx.beginPath();cx.arc((x+.47)*s,.95*s,.28*s,0,7);cx.stroke()}
+  for(let i=0;i<3;i++){cx.fillStyle='#e4eaec';rr((.25)*s,(4.6+i*.95)*s,.8*s,.85*s,6);cx.fill();cx.strokeStyle='#7d8e96';cx.stroke()}
+  // 의자 줄 장식
+  for(const x of[3.5,5.1]){cx.fillStyle='#5f87a0';rr(x*s,5.6*s,.6*s,.55*s,5);cx.fill()}
+  // 시야
+  const c=cone();
+  if(c&&!G.end){const a=c.fov*Math.PI/360;cx.beginPath();cx.moveTo(V.x*s,V.y*s);cx.arc(V.x*s,V.y*s,c.r*s,V.f-a,V.f+a);cx.closePath();cx.fillStyle=V.up||step().a==='look'?'rgba(229,83,63,.22)':'rgba(229,83,63,.13)';cx.fill();cx.setLineDash([5,5]);cx.strokeStyle='rgba(229,83,63,.6)';cx.lineWidth=1.5;cx.stroke();cx.setLineDash([])}
+  // 사물
+  cx.font=`700 ${Math.max(10,s*.26)}px "Noto Sans KR",sans-serif`;cx.textAlign='center';cx.textBaseline='middle';
+  for(const o of OBJ){
+    const seen=sees(o)&&!G.end;
+    cx.fillStyle=o.id==='back'?(o.state%2?'#f2b84b':'#8a5b2b'):o.id==='floor'?(o.state?'rgba(40,70,90,.35)':'rgba(255,255,255,.15)'):o.id==='lamp'?'#f7fbff':'#f4f7f8';
+    rr(o.x*s,o.y*s,o.w*s,o.h*s,5);cx.fill();
+    cx.lineWidth=seen?3:1.2;cx.strokeStyle=seen?'#f2b84b':(sel===o?'#4c8ff0':'#53656f');if(sel===o&&!seen)cx.lineWidth=3;cx.stroke();
+    if(o.state&&o.id!=='back'&&o.id!=='floor'){cx.fillStyle='#4c8ff0';cx.beginPath();cx.arc((o.x+o.w)*s-4,o.y*s+4,3.5,0,7);cx.fill()}
+    if($('showMem').checked&&V.mem[o.id]!==undefined){cx.fillStyle=V.mem[o.id]===o.state?'#2b3a44':'#e5533f';cx.beginPath();cx.arc(o.x*s+5,o.y*s+5,3.5,0,7);cx.fill()}
+    const ly=o.y<.4?o.y+o.h+.22:o.y>7?o.y-.22:o.cyp;
+    cx.fillStyle='#1d2a31';cx.fillText(o.n,Math.min(W-30,Math.max(30,o.cxp*s)),ly*s);
+  }
+  // 손님
+  cx.fillStyle='#2b3a44';cx.beginPath();cx.arc(V.x*s,V.y*s,s*.28,0,7);cx.fill();
+  cx.fillStyle='#e7c9a5';cx.beginPath();cx.arc((V.x+Math.cos(V.f)*.16)*s,(V.y+Math.sin(V.f)*.16)*s,s*.13,0,7);cx.fill();
+  if(step().a==='doze'&&!G.end){cx.fillStyle='#2b3a44';cx.fillText('z z',(V.x+.45)*s,(V.y-.5)*s)}
+  if(V.bubT>0){cx.fillStyle='#fff';rr((V.x-.3)*s,(V.y-1.05)*s,.6*s,.5*s,8);cx.fill();cx.fillStyle=V.bub==='?'?'#4c8ff0':'#e5533f';cx.font=`700 ${s*.34}px "Do Hyeon",sans-serif`;cx.fillText(V.bub,V.x*s,(V.y-.8)*s)}
+}
+function render(){
+  $('anxBar').style.width=G.anx+'%';$('curBar').style.width=G.cur+'%';$('anxN').textContent=Math.round(G.anx);$('curN').textContent=Math.round(G.cur);
+  const s=step();
+  $('act').textContent=G.end?'밤이 끝났다':V.mode==='flee'?'손님: 도망치는 중!':V.mode==='enter'?'손님: 안쪽 문으로…':'손님: '+(s.t||'');
+  if(flashT<=0)$('warn').textContent=V.warnT>0?'고개 드는 중!':'';
+  $('score').textContent=`변화 ${G.changes}회 · 목격 ${G.wit}회`;
+  if(sel){
+    const seen=sees(sel)&&!G.end;
+    $('pDesc').innerHTML=`${sel.d} ${seen?'<span class="seen">지금 손님이 보고 있다!</span>':''} ${V.mem[sel.id]!==undefined?'· 손님이 기억하는 사물':'· 손님이 아직 기억 못 함'}`;
+    document.querySelectorAll('#opts button').forEach(b=>b.disabled=!run||G.cd>0);
+  }
+}
+function select(o){
+  sel=o;$('pName').textContent=o.n;
+  $('opts').innerHTML='';
+  o.ch.forEach(c=>{const b=document.createElement('button');b.innerHTML=`${c.n}<span>${c.hint||''} 목격 시 불안 +${c.w.anx}${c.n2?` · 나중에 알아채면 호기심 +${c.n2.cur}`:''}</span>`;b.onclick=()=>{apply(o,c);render()};$('opts').appendChild(b)});
+  render();draw();
+}
+cv.addEventListener('pointerdown',e=>{
+  const r=cv.getBoundingClientRect(),x=(e.clientX-r.left)/SC,y=(e.clientY-r.top)/SC;
+  let best=null,bd=1e9;
+  for(const o of OBJ){const dx=Math.max(o.x-x,0,x-(o.x+o.w)),dy=Math.max(o.y-y,0,y-(o.y+o.h)),d=Math.hypot(dx,dy);if(d<bd){bd=d;best=o}}
+  if(best&&bd<.6)select(best);
+});
+$('showMem').onchange=draw;
+function loop(t){const dt=Math.min(.05,(t-last)/1000||0);last=t;if(run){update(dt);render()}draw();requestAnimationFrame(loop)}
+$('bStart').onclick=()=>{reset();$('over').hidden=true;run=true;last=performance.now();render()};
+reset();render();requestAnimationFrame(loop);
+}
+</script>
+</body>
+</html>
