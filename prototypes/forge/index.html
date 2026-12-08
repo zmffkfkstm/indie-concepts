@@ -75,10 +75,27 @@ button.main{background:var(--fire);border-color:var(--fire);color:#241307;font-w
 @keyframes flash{50%{background:#5a1f17}}
 @media(prefers-reduced-motion:reduce){.die.roll,.pop,.flash{animation:none}}
 </style>
+<style>
+#gd{position:fixed;inset:0;z-index:30;display:grid;place-items:end center;padding:12px;pointer-events:none}
+#gd.top{place-items:start center}
+#gd[hidden]{display:none}
+#gdShade{position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:29;pointer-events:auto}
+#gdShade[hidden]{display:none}
+.gd-box{pointer-events:auto;width:min(560px,100%);background:#fffbe9;color:#1d1a14;border-radius:16px;padding:14px 16px;box-shadow:0 10px 40px rgba(0,0,0,.6)}
+.gd-box h2{font:400 22px/1.15 "Do Hyeon",sans-serif;margin:2px 0 6px;color:#1d1a14}
+.gd-box p{margin:0 0 12px;font-size:15px;line-height:1.55;color:#2c271d}
+.gd-step{font-size:12px;color:#7a6f5a}
+.gd-btns{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap}
+.gd-btns button{background:#efe6cf;border:1px solid #d8cba8;color:#1d1a14;min-height:44px;border-radius:12px;padding:0 14px;font:inherit;cursor:pointer}
+.gd-btns .gd-main{background:#1d1a14;color:#fffbe9;border-color:#1d1a14;font-weight:700}
+.gd-hi{position:relative;z-index:30!important;outline:3px solid #ffd84a!important;outline-offset:3px;border-radius:12px}
+#hint{margin-top:8px;padding:8px 12px;border-radius:12px;background:rgba(255,216,74,.12);border:1px solid rgba(255,216,74,.35);color:#ffe9a3;font-size:14px;min-height:40px}
+#hint b{color:#ffd84a}
+</style>
 </head>
 <body>
 <main id="app">
-  <header><div class="grow"><h1>주사위 대장간</h1><p class="sub">프로토타입 · 마을 외곽 4전 + 보스 · 쇠검 하나</p></div><button id="bHelp">규칙</button></header>
+  <header><div class="grow"><h1>주사위 대장간</h1><p class="sub">프로토타입 · 마을 외곽 4전 + 보스 · 쇠검 하나</p></div><button id="bGuide">가이드</button><button id="bHelp">규칙</button></header>
   <div class="stat"><span id="hpS">체력 40/40</span><span id="goldS">금화 0</span><span id="stageS">1/5</span></div>
   <section id="mon" class="card"><div id="monPic">?</div><div><div id="monName"></div><div class="hp"><i id="monHp"></i></div><div id="monHpT" style="font-size:13px"></div><div id="intent"></div></div></section>
   <section id="forge">
@@ -89,6 +106,7 @@ button.main{background:var(--fire);border-color:var(--fire);color:#241307;font-w
   </section>
   <div id="tray"></div>
   <div class="btns"><button id="bBellow">풀무: 선택한 것 다시 굴리기</button><button id="bQuench" class="main">담금질!</button></div>
+  <div id="hint"></div>
   <div id="log">주사위를 눌러 고른 뒤 모루 칸을 누르면 올라간다.</div>
   <section id="bag" class="card"><h2>주머니 — 주사위의 모든 면</h2><div id="bagList"></div></section>
 </main>
@@ -234,6 +252,12 @@ function render(rolled=false,which=null){
   $('preview').innerHTML=slots.some(s=>s!=null)?`예상 피해 <b>${r.total}</b>${r.inc?' (쇠검 ×2!)':''} · 방패 ${r.shield}${r.gold?` · 금화 +${r.gold}`:''}`:`모루가 비었다 · 방패 ${r.shield}`;
   $('bBellow').textContent=`풀무: 고른 것 다시 굴리기 (${P.bellows})`;$('bBellow').disabled=P.bellows<=0;
   $('bagList').innerHTML=bagHTML(false);
+  const nP=slots.filter(s=>s!=null).length,nS=[...sel].filter(i=>!placed(i)).length,[k2,n2]=M.pat[M.i%M.pat.length];
+  let ht;
+  if(nS>0)ht='② <b>모루 칸</b>을 눌러 올리세요. 또는 <b>풀무</b>로 고른 주사위를 다시 굴리기.';
+  else if(nP===0)ht='① 아래 <b>주사위를 눌러</b> 고르세요.';
+  else ht=`③ 더 올리거나 <b>담금질!</b> — 예상 피해 <b>${r.total}</b>`+(k2==='atk'?` · 공격 ${n2}이 온다, 방패 ${r.shield}`:'');
+  $('hint').innerHTML=ht;
 }
 function log(t){$('log').textContent=t}
 let curOpts=[];
@@ -245,6 +269,32 @@ function modal(t,x,body){
 function close(){$('modal').hidden=true}
 $('bHelp').onclick=()=>modal('규칙','1) 주사위를 굴린다. 2) 아래 주사위를 눌러 고르고, 모루 칸을 눌러 올린다(다시 누르면 내린다). 3) 풀무(턴당 2번)로 고른 주사위를 다시 굴릴 수 있다. 4) 담금질하면 모루 위 주사위가 왼쪽부터 계산되어 피해가 된다. 모루에 안 올린 주사위의 눈 합은 방패가 되어 괴물의 공격을 막는다. 5) 전투에서 이기면 각인을 얻어 주사위 면에 찍는다. 불꽃은 이웃을, 복제는 큰 이웃을 따라 하고, 얼음은 자리를 지킨다.',opts([{t:'알겠다',f:close}]));
 newRun();
+}
+</script>
+<div id="gdShade" hidden></div>
+<div id="gd" hidden><div class="gd-box" role="dialog" aria-modal="true" aria-labelledby="gdT"><div class="gd-step" id="gdN"></div><h2 id="gdT"></h2><p id="gdX"></p><div class="gd-btns"><button id="gdSkip">건너뛰기</button><button id="gdPrev">이전</button><button id="gdNext" class="gd-main">다음</button></div></div></div>
+<script>
+{
+const STEPS=[{"t": "주사위 대장간", "x": "이 땅의 쇠는 주사위를 굴려야 벼려집니다. 주사위로 무기를 두들겨 <b>괴물 4마리와 보스</b>를 쓰러뜨리세요. 체력이 0이 되면 끝."}, {"sel": "#mon", "t": "괴물과 다음 행동", "x": "괴물의 체력과 <b>다음 행동</b>이 미리 보입니다. 공격이 오면 주사위 일부를 방패로 남겨 두세요."}, {"sel": "#tray", "t": "① 주사위 고르기", "x": "이번 턴에 굴린 주사위입니다. <b>눌러서 고르면</b> 노란 테두리가 생깁니다."}, {"sel": "#anvil", "t": "② 모루에 올리기", "x": "주사위를 고른 뒤 <b>모루 칸을 누르면</b> 올라갑니다. 올린 주사위를 다시 누르면 내려와요. 쇠검 규칙: 올린 주사위가 <b>3개 이상이고 왼→오로 계속 커지면 피해 ×2</b>."}, {"sel": "#preview", "t": "미리 보기", "x": "<b>예상 피해</b>와 <b>방패</b>가 바로 계산됩니다. 모루에 <b>안 올린 주사위의 눈 합이 방패</b>가 되어 괴물의 공격을 막아요."}, {"sel": ".btns", "t": "③ 풀무와 담금질", "x": "<b>풀무</b>: 고른 주사위를 다시 굴립니다(턴당 2번). 모루에 올리기 전에 쓰세요.<br><b>담금질!</b>: 공격 확정. 그다음 괴물이 행동합니다."}, {"sel": "#bag", "t": "주머니 — 주사위 개조", "x": "모든 주사위의 면이 보입니다. 괴물을 쓰러뜨리면 <b>각인</b>을 얻어 면에 직접 찍어요. <b>불꽃</b>=양옆 +3, <b>복제</b>=큰 이웃 복사, <b>얼음</b>=다음 턴에도 그 자리, <b>×2</b>, <b>금</b>, <b>피</b>. 녹슨 면(갈색)은 0이니 상점에서 닦으세요."}, {"sel": "#hint", "t": "막히면 힌트 줄", "x": "노란 줄이 지금 할 일을 순서대로 알려 줍니다."}];const KEY='guide-forge-v1';
+const q=id=>document.getElementById(id);let i=0,hi=null;
+function clear(){if(hi){hi.classList.remove('gd-hi');hi=null}}
+function show(){
+  clear();const s=STEPS[i];
+  q('gdN').textContent=`가이드 ${i+1} / ${STEPS.length}`;q('gdT').textContent=s.t;q('gdX').innerHTML=s.x;
+  q('gdPrev').disabled=i===0;q('gdNext').textContent=i===STEPS.length-1?'시작하기':'다음';
+  const el=s.sel&&document.querySelector(s.sel);q('gd').classList.remove('top');
+  if(el){hi=el;el.classList.add('gd-hi');el.scrollIntoView({block:'center',behavior:'smooth'});
+    setTimeout(()=>{const r=el.getBoundingClientRect();q('gd').classList.toggle('top',r.top+r.height/2>innerHeight*.55)},350)}
+  q('gd').hidden=false;q('gdShade').hidden=false;q('gdNext').focus();
+}
+function close(){clear();q('gd').hidden=true;q('gdShade').hidden=true;try{localStorage.setItem(KEY,'1')}catch(e){}window.scrollTo({top:0,behavior:'smooth'})}
+q('gdNext').onclick=()=>{if(i<STEPS.length-1){i++;show()}else close()};
+q('gdPrev').onclick=()=>{if(i>0){i--;show()}};
+q('gdSkip').onclick=close;
+addEventListener('keydown',e=>{if(q('gd').hidden)return;if(e.key==='ArrowRight')q('gdNext').click();if(e.key==='ArrowLeft')q('gdPrev').click();if(e.key==='Escape')close()});
+q('bGuide').onclick=()=>{i=0;show()};
+let seen=false;try{seen=localStorage.getItem(KEY)==='1'}catch(e){}
+if(!seen)setTimeout(()=>{i=0;show()},400);
 }
 </script>
 </body>

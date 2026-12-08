@@ -50,10 +50,27 @@ button.main{background:var(--warm);border-color:var(--warm);color:#231806;font-w
 #over p{margin:0 0 14px;color:#cdd8dc;max-width:40ch}
 .legend{font-size:12px;color:var(--dim);margin-top:8px}
 </style>
+<style>
+#gd{position:fixed;inset:0;z-index:30;display:grid;place-items:end center;padding:12px;pointer-events:none}
+#gd.top{place-items:start center}
+#gd[hidden]{display:none}
+#gdShade{position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:29;pointer-events:auto}
+#gdShade[hidden]{display:none}
+.gd-box{pointer-events:auto;width:min(560px,100%);background:#fffbe9;color:#1d1a14;border-radius:16px;padding:14px 16px;box-shadow:0 10px 40px rgba(0,0,0,.6)}
+.gd-box h2{font:400 22px/1.15 "Do Hyeon",sans-serif;margin:2px 0 6px;color:#1d1a14}
+.gd-box p{margin:0 0 12px;font-size:15px;line-height:1.55;color:#2c271d}
+.gd-step{font-size:12px;color:#7a6f5a}
+.gd-btns{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap}
+.gd-btns button{background:#efe6cf;border:1px solid #d8cba8;color:#1d1a14;min-height:44px;border-radius:12px;padding:0 14px;font:inherit;cursor:pointer}
+.gd-btns .gd-main{background:#1d1a14;color:#fffbe9;border-color:#1d1a14;font-weight:700}
+.gd-hi{position:relative;z-index:30!important;outline:3px solid #ffd84a!important;outline-offset:3px;border-radius:12px}
+#hint{margin-top:8px;padding:8px 12px;border-radius:12px;background:rgba(255,216,74,.12);border:1px solid rgba(255,216,74,.35);color:#ffe9a3;font-size:14px;min-height:40px}
+#hint b{color:#ffd84a}
+</style>
 </head>
 <body>
 <main id="app">
-  <header><div class="grow"><h1>정상인 척</h1><p class="sub">프로토타입 · 첫째 밤: 야간 배달 기사 · 새벽 3시 무인 빨래방</p></div></header>
+  <header><div class="grow"><h1>정상인 척</h1><p class="sub">프로토타입 · 첫째 밤: 야간 배달 기사 · 새벽 3시 무인 빨래방</p></div><button id="bGuide">가이드</button></header>
   <div class="gauges">
     <div class="g"><small><span>불안 — 가득 차면 도망</span><b id="anxN">0</b></small><div class="bar"><i id="anxBar"></i></div></div>
     <div class="g"><small><span>호기심 — 가득 차면 안쪽 문으로</span><b id="curN">0</b></small><div class="bar"><i id="curBar"></i></div></div>
@@ -62,6 +79,7 @@ button.main{background:var(--warm);border-color:var(--warm);color:#231806;font-w
     <div id="over"><div><h2 id="oTitle">당신은 이 빨래방에 깃든 것</h2><p id="oText">손님이 <b>안쪽 문</b>을 열게 만들어라. 손님이 <b>보는 앞</b>에서 바꾸면 불안이 크게 오른다. 손님이 <b>봐 둔 사물</b>을 안 볼 때 바꾸면, 다시 봤을 때 "어? 아까랑 다른데" — 호기심이 오른다. 사물을 눌러 고른다.</p><button class="main" id="bStart">밤 시작</button></div></div>
   </div>
   <div id="status"><span id="act">—</span><span id="warn"></span></div>
+  <div id="hint" style="margin:0 0 8px"></div>
   <section id="panel"><h2 id="pName">사물을 누르세요</h2><p id="pDesc">평면도에서 사물을 누르면 할 수 있는 변화가 나온다. 노란 테두리 = 지금 손님 시야 안. 작은 점 = 손님이 기억하는 사물.</p><div id="opts"></div></section>
   <div class="row"><label><input type="checkbox" id="showMem" checked> 손님 기억 표시</label><span id="score"></span></div>
   <p class="legend">점선 부채꼴: 손님 시야 · ? 위화감(호기심↑) · ! 목격(불안↑) · 손님은 휴대폰을 보다가 가끔 고개를 든다(직전에 "고개 드는 중" 경고).</p>
@@ -233,6 +251,18 @@ function render(){
   $('act').textContent=G.end?'밤이 끝났다':V.mode==='flee'?'손님: 도망치는 중!':V.mode==='enter'?'손님: 안쪽 문으로…':'손님: '+(s.t||'');
   if(flashT<=0)$('warn').textContent=V.warnT>0?'고개 드는 중!':'';
   $('score').textContent=`변화 ${G.changes}회 · 목격 ${G.wit}회`;
+  let ht='';
+  if(G.end)ht='밤이 끝났다. <b>다시 하기</b>로 재도전.';
+  else if(!run)ht='<b>밤 시작</b>을 누르세요. 처음이면 위의 <b>가이드</b>부터.';
+  else if(V.mode==='flee')ht='들켰다…';
+  else if(V.mode==='enter')ht='<b>성공 직전!</b> 손님이 안쪽 문으로 간다.';
+  else{
+    ht=({walk:'손님 이동 중 — <b>시야가 넓다.</b> 잠깐 기다리세요.',busy:'손님이 작업 중 — 시야가 좁고 가깝다. <b>등 뒤 사물</b>을 노리세요.',phone:V.up?'<b>고개를 들었다! 지금 바꾸면 들킨다.</b>':'휴대폰 보는 중 — <b>기억한 사물(검은 점)</b> 중 시야 밖에 있는 걸 바꿀 기회.',doze:'조는 중 — <b>조용한 변화</b>는 안전. 소리 나는 변화는 깨운다.',look:'두리번거리는 중 — 위험! 대신 <b>바뀐 사물(빨간 점)</b>을 보면 호기심이 오른다.',fold:'빨래를 개는 중 — <b>곧 집에 간다!</b> 서두르세요.'})[step().a]||'';
+    const ch=OBJ.filter(o=>V.mem[o.id]!==undefined&&V.mem[o.id]!==o.state).length;
+    if(ch)ht+=` · 손님이 아직 못 본 변화 <b>${ch}개</b>`;
+    else if(!Object.keys(V.mem).length)ht+=' · 손님이 아직 아무것도 기억하지 않았다';
+  }
+  $('hint').innerHTML=ht;
   if(sel){
     const seen=sees(sel)&&!G.end;
     $('pDesc').innerHTML=`${sel.d} ${seen?'<span class="seen">지금 손님이 보고 있다!</span>':''} ${V.mem[sel.id]!==undefined?'· 손님이 기억하는 사물':'· 손님이 아직 기억 못 함'}`;
@@ -255,6 +285,32 @@ $('showMem').onchange=draw;
 function loop(t){const dt=Math.min(.05,(t-last)/1000||0);last=t;if(run){update(dt);render()}draw();requestAnimationFrame(loop)}
 $('bStart').onclick=()=>{reset();$('over').hidden=true;run=true;last=performance.now();render()};
 reset();render();requestAnimationFrame(loop);
+}
+</script>
+<div id="gdShade" hidden></div>
+<div id="gd" hidden><div class="gd-box" role="dialog" aria-modal="true" aria-labelledby="gdT"><div class="gd-step" id="gdN"></div><h2 id="gdT"></h2><p id="gdX"></p><div class="gd-btns"><button id="gdSkip">건너뛰기</button><button id="gdPrev">이전</button><button id="gdNext" class="gd-main">다음</button></div></div></div>
+<script>
+{
+const STEPS=[{"t": "당신은 이 빨래방에 깃든 것", "x": "새벽 3시 무인 빨래방. 손님 몰래 사물을 조금씩 바꿔 손님이 <b>안쪽 문</b>을 열게 만드세요. 손님이 빨래를 다 개고 집에 가기 전(약 2분)이 제한 시간입니다."}, {"sel": ".gauges", "t": "두 게이지", "x": "<b>불안</b>(빨강)이 100이 되면 손님이 도망쳐 실패. <b>호기심</b>(파랑)이 100이 되면 안쪽 문으로 가서 성공. 불안은 시간이 지나면 조금씩 내려갑니다."}, {"sel": ".fig", "t": "평면도 읽기", "x": "까만 동그라미가 손님, <b>빨간 부채꼴이 손님의 시야</b>입니다. <b>노란 테두리</b> 사물 = 지금 손님이 보고 있는 것. 사물 왼쪽 위 <b>검은 점</b> = 손님이 기억하는 사물, <b>빨간 점</b> = 기억과 달라진 사물."}, {"sel": "#panel", "t": "사물 바꾸기", "x": "평면도에서 사물을 누르면 여기에 할 수 있는 변화가 나옵니다. 노란 테두리일 때(보고 있을 때) 바꾸면 <b>'!' 목격 — 불안이 크게</b> 오릅니다."}, {"sel": ".fig", "t": "핵심 요령: 기억을 이용하라", "x": "① 손님이 사물을 <b>1초 넘게 보면 기억</b>합니다(검은 점). ② 손님이 <b>다른 곳을 볼 때</b> 그 사물을 바꿉니다. ③ 손님이 다시 보면 <b>'?' 위화감 — 호기심 상승</b>. 기억하지 않은 사물은 바꿔도 손님이 모릅니다."}, {"sel": "#status", "t": "손님 상태와 힌트", "x": "휴대폰을 볼 때는 시야가 좁지만 <b>가끔 고개를 듭니다</b>('고개 드는 중!' 경고). 졸 때가 기회지만 <b>소리 나는 변화</b>는 손님을 깨워요. 형광등·노크는 시야와 상관없이 깨어 있으면 알아챕니다. 아래 노란 힌트 줄을 참고하세요."}, {"sel": "#bStart", "t": "준비 끝", "x": "<b>밤 시작</b>을 누르면 손님이 들어옵니다. 손님이 의자에서 휴대폰을 볼 때 주변 사물부터 노려 보세요."}];const KEY='guide-normal-v1';
+const q=id=>document.getElementById(id);let i=0,hi=null;
+function clear(){if(hi){hi.classList.remove('gd-hi');hi=null}}
+function show(){
+  clear();const s=STEPS[i];
+  q('gdN').textContent=`가이드 ${i+1} / ${STEPS.length}`;q('gdT').textContent=s.t;q('gdX').innerHTML=s.x;
+  q('gdPrev').disabled=i===0;q('gdNext').textContent=i===STEPS.length-1?'시작하기':'다음';
+  const el=s.sel&&document.querySelector(s.sel);q('gd').classList.remove('top');
+  if(el){hi=el;el.classList.add('gd-hi');el.scrollIntoView({block:'center',behavior:'smooth'});
+    setTimeout(()=>{const r=el.getBoundingClientRect();q('gd').classList.toggle('top',r.top+r.height/2>innerHeight*.55)},350)}
+  q('gd').hidden=false;q('gdShade').hidden=false;q('gdNext').focus();
+}
+function close(){clear();q('gd').hidden=true;q('gdShade').hidden=true;try{localStorage.setItem(KEY,'1')}catch(e){}window.scrollTo({top:0,behavior:'smooth'})}
+q('gdNext').onclick=()=>{if(i<STEPS.length-1){i++;show()}else close()};
+q('gdPrev').onclick=()=>{if(i>0){i--;show()}};
+q('gdSkip').onclick=close;
+addEventListener('keydown',e=>{if(q('gd').hidden)return;if(e.key==='ArrowRight')q('gdNext').click();if(e.key==='ArrowLeft')q('gdPrev').click();if(e.key==='Escape')close()});
+q('bGuide').onclick=()=>{i=0;show()};
+let seen=false;try{seen=localStorage.getItem(KEY)==='1'}catch(e){}
+if(!seen)setTimeout(()=>{i=0;show()},400);
 }
 </script>
 </body>
