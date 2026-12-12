@@ -7,6 +7,7 @@
 | 파일 | 내용 |
 |---|---|
 | [`docs/INDIE_HIT_CONCEPTS_20.md`](docs/INDIE_HIT_CONCEPTS_20.md) | 잘 팔린 인디 게임 여섯 유형(+프렌드슬롭) 분석, 입소문 요소, 신작 기획 20선 |
+| [`docs/ultra/스팀_인디히트_분석_기획20선.md`](docs/ultra/스팀_인디히트_분석_기획20선.md) | 판매량 확인한 인디 히트 분석, 입소문 엔진 A~J, 연산자(뒤집기·구조 전이 등)로 만든 기획 20선과 스팀 추천 |
 | [`docs/concepts/`](docs/concepts/README.md) | 1인 첫 작품 후보 3종 상세 기획 + 비교 (판돈은 화면 / 정상인 척 / 주사위 대장간) |
 
 ## 진행 상황
@@ -17,4 +18,11 @@
 - [ ] 플레이 가능한 최소 프로토타입
 
 ## 관련 저장소
+- 20선 중 6개 작품의 기획서·스팀 페이지·개발 계획 (모두 비공개, 로컬에서는 이 폴더의 `game*/`에 따로 체크아웃)
+  - #1 나는 이상현상 — `i-am-the-anomaly`
+  - #2 새벽 반납 서비스 — `return-before-dawn`
+  - #5 사람 길들이기 — `game05-good-human`
+  - #12 유리 무기고 — `glass-arsenal`
+  - #14 물감 생태계 — `game14_wet-paint-ecology`
+  - #17 어제의 나 공장 — `yesterday-factory-plan`
 - `lantern-caravan` — 《등불상단》. 기획 문서 4장에 그 게임에 가져갈 만한 아이디어를 따로 정리해 두었다.
